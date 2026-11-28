@@ -88,7 +88,23 @@
      - assets/upload/*: الصور المرفوعة (base64 من IndexedDB) */
   function collectPayload(CH, data) {
     var files = [];
-    var out = JSON.stringify(data, null, 2);
+
+    /* ═══ تنظيف البيانات قبل النشر ═══
+       1) نشيّل التكرار من الـmanifest (نفس المسار بيتكرر بعد كل نشر)
+       2) نوحّد مسارات الصور المرفوعة (أسماء ملفات آمنة) */
+    var d = JSON.parse(JSON.stringify(data || {}));
+
+    if (d._images && d._images.length) {
+      var byPath = {};
+      d._images.forEach(function (im) {
+        if (!im || !im.path) return;
+        if (!byPath[im.path]) byPath[im.path] = im;
+        else if (im.dataUrl && !byPath[im.path].dataUrl) byPath[im.path] = im;
+      });
+      d._images = Object.keys(byPath).map(function (k) { return byPath[k]; });
+    }
+
+    var out = JSON.stringify(d, null, 2);
     files.push({ path: 'data.json', content: utf8ToBase64(out), type: 'json' });
 
     /* الصور المرفوعة */
@@ -129,6 +145,7 @@
     return collectPayload(CH, data).then(function (files) {
       log('📦 ' + files.length + ' ملف جاهز للنشر');
       var msg = '🚀 نشر من لوحة التحكم: ' + new Date().toISOString().slice(0, 16).replace('T', ' ');
+
 
       /* ننشر ملف ورا ملف (GitHub API بيقبل ملف واحد لكل commit) */
       var chain = Promise.resolve();
