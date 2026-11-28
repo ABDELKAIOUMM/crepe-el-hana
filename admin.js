@@ -92,6 +92,20 @@
   function saveData(silent) {
     /* نزامن catalog مع menu الأول (عشان الملف المنشور متسق) */
     try { syncCatalogFromMenu(); } catch (e) { /* تجاهل */ }
+    /* ═══ تنظيف manifest من التكرار ═══
+       نفس المسار ممكن يتكرر بعد كل نشر (المحرر بيزوّد المدخل).
+       التكرار بيكبّر الملف وبيصعّب الفحص. */
+    try {
+      if (data && data._images && data._images.length) {
+        var byPath = {};
+        data._images.forEach(function (im) {
+          if (!im || !im.path) return;
+          if (!byPath[im.path]) byPath[im.path] = im;
+          else if (im.dataUrl && !byPath[im.path].dataUrl) byPath[im.path] = im;
+        });
+        data._images = Object.keys(byPath).map(function (k) { return byPath[k]; });
+      }
+    } catch (e) { /* تجاهل */ }
     /* بنحفظ الصور المرفوعة في IndexedDB (مساحة مفتوحة)،
        وlocalStorage بياخد البيانات بس — من غير dataUrls.
        ده بيخلي الحفظ مضمون مهما عدد الصور. */
@@ -824,7 +838,7 @@
 
   /* لما نرفع صورة للمنتج: نضيفها للقائمة ونختارها */
   function pickUploadedFor(target, dataUrl, name) {
-    var path = 'assets/upload/' + String(name).replace(/[^\w.\-]/g, '_');
+    var path = 'assets/upload/' + safeUploadName(name);
     images.push({ path: path, name: name, dataUrl: dataUrl, __t: Date.now() });
     idbPut(path, dataUrl).then(function () { cacheSet(path, dataUrl); }).catch(function () {});
     target.value = path;
@@ -876,6 +890,25 @@
       if (m._backdrop) { m._backdrop.remove(); m._backdrop = null; }
       if (m._esc) { document.removeEventListener('keydown', m._esc); m._esc = null; }
     });
+  }
+
+  /* ═══ اسم ملف آمن لل(images) ═══
+     المسار بيتحفظ في data.json ومنشور على السيرفر، فلازم يبقى:
+     - ASCII فقط (أحرف عربية/رموز بتتلف على السيرفرات)
+     - بدون مسافات أو شرطات مربعة
+     - الامتداد مطابق للصورة الفعلية */
+  function safeUploadName(name) {
+    var n = String(name || 'image');
+    var dot = n.lastIndexOf('.');
+    var stem = dot > 0 ? n.slice(0, dot) : n;
+    var ext = dot > 0 ? n.slice(dot + 1).toLowerCase() : '';
+    /* لو الامتداد مش صورة ⇒ امسحه */
+    if (['png','jpg','jpeg','webp','gif','avif'].indexOf(ext) === -1) ext = '';
+    /* تنضيف الـstem */
+    var safe = stem.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+    if (!safe) safe = 'image';
+    if (safe.length > 60) safe = safe.slice(0, 60);
+    return safe + (ext ? '.' + ext : '');
   }
 
   /* ═══ ضغط الصورة قبل التخزين ═══
@@ -1599,7 +1632,7 @@
           : (w && w < 400 ? '⚠️ العرض صغير — يفضل 400 بكسل على الأقل'
           : (w && w > 1600 ? '⚠️ العرض كبير — يفضل أقل من 1200 بكسل'
           : '✅ حجم مناسب'));
-        var path = 'assets/upload/' + file.name.replace(/[^\w.\-]/g, '_');
+        var path = 'assets/upload/' + safeUploadName(file.name);
         var finish = function () {
           images.push({ path: path, name: file.name, dim: w && h ? (w + '×' + h) : '', w: w, h: h, dataUrl: res.dataUrl, __t: Date.now() });
           data._images = images.slice();
