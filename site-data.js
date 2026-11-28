@@ -125,6 +125,13 @@
       validPaths = {};
       base._images.forEach(function (im) { if (im && im.path) validPaths[im.path] = 1; });
     }
+    /* ═══ المسارات الصالحة من الـmanifest المحفوظ كمان ═══
+       لو المستخدم رفع صورة أو اختار صورة جديدة، المسار بتاعها لازم يبقى صالح.
+       من غير ده، أي صورة جديدة بتتحسب «ميتة» وبتترجع للقديمة. */
+    if (userImages && userImages.length) {
+      if (!validPaths) validPaths = {};
+      userImages.forEach(function (im) { if (im && im.path) validPaths[im.path] = 1; });
+    }
 
     /* ═══ الصور اللي المستخدم رفعها بنفسه (عنده dataUrl ليها)
        → دي مش ماتة، ومينفعش نفرط فيها. */
@@ -132,6 +139,13 @@
     (userImages || []).forEach(function (im) {
       if (im && im.path && im.dataUrl) userPaths[im.path] = 1;
     });
+    /* ═══ أي مسار assets/upload/ صالح دايماً ═══
+       (الصورة موجودة في IndexedDB عند الزائر، أو مرفوعة على السيرفر بعد النشر) */
+    if (userImages && userImages.length) {
+      userImages.forEach(function (im) {
+        if (im && im.path && im.path.indexOf('assets/upload/') === 0) userPaths[im.path] = 1;
+      });
+    }
 
     /* مسار ميت؟ (1) pattern معروف، (2) أو مش موجود في قائمة الصور المنشورة
        (3) ومش صورة رفعها المستخدم */
