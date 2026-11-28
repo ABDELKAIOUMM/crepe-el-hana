@@ -907,6 +907,9 @@
     /* تنضيف الـstem */
     var safe = stem.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[-.]+|[-.]+$/g, '');
     if (!safe) safe = 'image';
+    /* ⚠️ GitHub Pages (Jekyll) بيستثني الملفات اللي بتبدأ بـ _ و .
+       ⇒ بنحوّلهم لـ prefix آمن */
+    if (safe.charAt(0) === '_' || safe.charAt(0) === '.') safe = 'img-' + safe.replace(/^[_.]+/, '');
     if (safe.length > 60) safe = safe.slice(0, 60);
     return safe + (ext ? '.' + ext : '');
   }
