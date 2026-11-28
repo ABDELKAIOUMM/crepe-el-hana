@@ -689,84 +689,84 @@
           "id": "waffle-وافل-شيكولاتة",
           "name": "وافل شيكولاتة",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 50
         },
         {
           "id": "waffle-وافل-كراميل",
           "name": "وافل كراميل",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-كراميل.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 70
         },
         {
           "id": "waffle-وافل-شيكولاتة-نيو-كريمة",
           "name": "وافل شيكولاتة نيو كريمة",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة-نيو-كريمة.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 70
         },
         {
           "id": "waffle-وافل-شيكولاتة-بيضاء",
           "name": "وافل شيكولاتة بيضاء",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة-بيضاء.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 50
         },
         {
           "id": "waffle-وافل-شيكولاتة-موز",
           "name": "وافل شيكولاتة موز",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة-موز.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 85
         },
         {
           "id": "waffle-وافل-لوتس",
           "name": "وافل لوتس",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-لوتس.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 75
         },
         {
           "id": "waffle-وافل-شيكولاتة-نوعين-فاكهة",
           "name": "وافل شيكولاتة نوعين فاكهة",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة-نوعين-فاكهة.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 85
         },
         {
           "id": "waffle-وافل-شيكولاتة-مارس",
           "name": "وافل شيكولاتة مارس",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة-مارس.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 85
         },
         {
           "id": "waffle-وافل-مالتيزرز",
           "name": "وافل مالتيزرز",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-مالتيزرز.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 85
         },
         {
           "id": "waffle-وافل-اسنيكرز",
           "name": "وافل اسنيكرز",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-اسنيكرز.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 85
         },
         {
           "id": "waffle-وافل-شيكولاتة-مورو",
           "name": "وافل شيكولاتة مورو",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة-مورو.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 80
         },
         {
           "id": "waffle-وافل-شيكولاتة-ميكس-صوصات",
           "name": "وافل شيكولاتة ميكس صوصات",
           "desc": "وافل ساخن مقرمش بالحلى.",
-          "img": "assets/webp/real-وافل-شيكولاتة-ميكس-صوصات.webp",
+          "img": "assets/upload/a_____________________.webp",
           "price": 85
         }
       ]
@@ -1274,7 +1274,7 @@
           "id": "waffle-وافل-شيكولاتة",
           "name": "وافل شيكولاتة",
           "price": 50,
-          "img": "assets/webp/real-وافل-شيكولاتة.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1283,7 +1283,7 @@
           "id": "waffle-وافل-كراميل",
           "name": "وافل كراميل",
           "price": 70,
-          "img": "assets/webp/real-وافل-كراميل.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1292,7 +1292,7 @@
           "id": "waffle-وافل-شيكولاتة-نيو-كريمة",
           "name": "وافل شيكولاتة نيو كريمة",
           "price": 70,
-          "img": "assets/webp/real-وافل-شيكولاتة-نيو-كريمة.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1301,7 +1301,7 @@
           "id": "waffle-وافل-شيكولاتة-بيضاء",
           "name": "وافل شيكولاتة بيضاء",
           "price": 50,
-          "img": "assets/webp/real-وافل-شيكولاتة-بيضاء.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1310,7 +1310,7 @@
           "id": "waffle-وافل-شيكولاتة-موز",
           "name": "وافل شيكولاتة موز",
           "price": 85,
-          "img": "assets/webp/real-وافل-شيكولاتة-موز.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1319,7 +1319,7 @@
           "id": "waffle-وافل-لوتس",
           "name": "وافل لوتس",
           "price": 75,
-          "img": "assets/webp/real-وافل-لوتس.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1328,7 +1328,7 @@
           "id": "waffle-وافل-شيكولاتة-نوعين-فاكهة",
           "name": "وافل شيكولاتة نوعين فاكهة",
           "price": 85,
-          "img": "assets/webp/real-وافل-شيكولاتة-نوعين-فاكهة.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1337,7 +1337,7 @@
           "id": "waffle-وافل-شيكولاتة-مارس",
           "name": "وافل شيكولاتة مارس",
           "price": 85,
-          "img": "assets/webp/real-وافل-شيكولاتة-مارس.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1346,7 +1346,7 @@
           "id": "waffle-وافل-مالتيزرز",
           "name": "وافل مالتيزرز",
           "price": 85,
-          "img": "assets/webp/real-وافل-مالتيزرز.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1355,7 +1355,7 @@
           "id": "waffle-وافل-اسنيكرز",
           "name": "وافل اسنيكرز",
           "price": 85,
-          "img": "assets/webp/real-وافل-اسنيكرز.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1364,7 +1364,7 @@
           "id": "waffle-وافل-شيكولاتة-مورو",
           "name": "وافل شيكولاتة مورو",
           "price": 80,
-          "img": "assets/webp/real-وافل-شيكولاتة-مورو.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
@@ -1373,7 +1373,7 @@
           "id": "waffle-وافل-شيكولاتة-ميكس-صوصات",
           "name": "وافل شيكولاتة ميكس صوصات",
           "price": 85,
-          "img": "assets/webp/real-وافل-شيكولاتة-ميكس-صوصات.webp",
+          "img": "assets/upload/a_____________________.webp",
           "tag": "مميز",
           "desc": "وافل ساخن مقرمش بالحلى.",
           "menuKey": "waffle"
