@@ -262,10 +262,14 @@
   }
 
   function itemFallbackImg(catKey, idx) {
-    /* 1) data.json المنشور — المصدر الأصح على الإطلاق */
+    /* 1) data.json المنشور — المصدر الأصح على الإطلاق
+          (بس لو المسار ده مش صورة مرفوعة — لأن المرفوعة لازم تفضل زي ما هي) */
     var pb = publishedBase && publishedBase.menu
       ? publishedBase.menu.filter(function (s) { return s.key === catKey; })[0] : null;
-    if (pb && pb.items && pb.items[idx] && pb.items[idx].img) return pb.items[idx].img;
+    if (pb && pb.items && pb.items[idx] && pb.items[idx].img
+        && !isUserUploadPath(pb.items[idx].img)) {
+      return pb.items[idx].img;
+    }
     /* 2) catalog */
     var c = data && data.catalog ? data.catalog[catKey] : null;
     if (c && c.items && c.items[idx] && c.items[idx].img
@@ -273,7 +277,7 @@
         && !isUserUploadPath(c.items[idx].img)) {
       return c.items[idx].img;
     }
-    /* 3) menu — بس لو المسار مش ميت */
+    /* 3) menu — بس لو المسار مش ميت ومش مرفوع */
     var m = data && data.menu ? data.menu.filter(function (s) { return s.key === catKey; })[0] : null;
     if (m && m.items && m.items[idx] && m.items[idx].img
         && !DEAD_PATTERNS.test(m.items[idx].img)
@@ -307,7 +311,9 @@
       if (!bad && isUserUpload) return;          /* صورة مرفوعة ⇒ سيبها زي ما هي */
       if (!bad && images.length) {
         /* لو المسار موجود بس مش في الـmanifest ومش dataUrl → مش موجود على السيرفر */
-        var known = images.some(function (im) { return im.path === s.img; });
+        var known = images.some(function (im) { return im.path === s.img; })
+          || !!(publishedBase && publishedBase._images
+                && publishedBase._images.some(function (im) { return im.path === s.img; }));
         if (!known && !/^data:image\//.test(s.img)) bad = true;
       }
       if (bad) { s.img = published || sectionFallbackImg(s.key); fixed++; }
@@ -317,7 +323,14 @@
     if (data.catalog) {
       Object.keys(data.catalog).forEach(function (ck) {
         (data.catalog[ck].items || []).forEach(function (ci, i) {
-          if (!ci.img || DEAD_PATTERNS.test(ci.img)) { ci.img = itemFallbackImg(ck, i); fixed++; }
+          /* صورة مرفوعة ⇒ ما نلمسهاش أبداً */
+          if (isUserUploadPath(ci.img)) return;
+          var cbad = !ci.img || DEAD_PATTERNS.test(ci.img);
+          if (!cbad && images.length) {
+            var cknown = images.some(function (im) { return im.path === ci.img; });
+            if (!cknown && !/^data:image\//.test(ci.img)) cbad = true;
+          }
+          if (cbad) { ci.img = itemFallbackImg(ck, i); fixed++; }
         });
       });
     }
@@ -328,7 +341,9 @@
         if (isUserUploadPath(it.img)) return;   /* صورة مرفوعة ⇒ ما نلمسهاش */
         var bad = !it.img || DEAD_PATTERNS.test(it.img);
         if (!bad && images.length) {
-          var known = images.some(function (im) { return im.path === it.img; });
+          var known = images.some(function (im) { return im.path === it.img; })
+            || !!(publishedBase && publishedBase._images
+                  && publishedBase._images.some(function (im) { return im.path === it.img; }));
           if (!known && !/^data:image\//.test(it.img)) bad = true;
         }
         if (bad) { it.img = itemFallbackImg(sec.key, i); fixed++; }
@@ -678,7 +693,9 @@
         pk.querySelector('[data-role="current"]').innerHTML = currentPreview(v);
         grid.querySelectorAll('.ip-cell').forEach(function (x) { x.classList.remove('sel'); });
         b.classList.add('sel');
+        /* نقفل المنتقي الحالي + أي تاني مفتوح */
         closePickerModal(pk, pk._modal || pk.querySelector('[data-role="modal"]'));
+        closeAllPickersExcept(null);
         pk.dispatchEvent(new CustomEvent('imgpick', { bubbles: true, detail: { value: v } }));
       };
     });
@@ -818,9 +835,8 @@
 
   /* ═══ ربط أحداث منتقي الصور ═══ */
   function bindPicker(pk) {
-    if (pk.dataset.bound === '1') return;
-    pk.dataset.bound = '1';
-
+    /* ن bind دايماً (مش مرة واحدة بس): الـDOM بيتبنى من جديد مع كل render،
+       ولو الـmodal اتنقل للـbody لازم نرجّعه لمكانه ونحدّث المرجع. */
     var modal = pk.querySelector('[data-role="modal"]');
     pk._modal = modal;
     var grid  = pk.querySelector('[data-role="grid"]');
@@ -833,6 +849,8 @@
 
     if (open) open.onclick = function (ev) {
       ev.stopPropagation();
+      /* نقفل أي منتقي تاني مفتوح — عشان ما يتقفلش في نص الشاشة */
+      closeAllPickersExcept(pk);
       renderPickerGrid(pk, pk.dataset.current || '');
       openPickerModal(pk, modal);
     };
@@ -843,6 +861,21 @@
     if (modal) {
       modal.onclick = function (ev) { ev.stopPropagation(); };
     }
+  }
+
+  /* نقفل كل المنتقيات المفتوحة غير المحدد */
+  function closeAllPickersExcept(keep) {
+    var openModals = Array.prototype.slice.call(document.querySelectorAll('.ip-modal.is-floating'));
+    openModals.forEach(function (m) {
+      if (keep && m === keep._modal) return;
+      var pkEl = m.closest ? m.closest('.img-picker') : null;
+      m.hidden = true;
+      m.classList.remove('is-floating');
+      if (pkEl) pkEl.classList.remove('open');
+      if (m._home && m.parentNode !== m._home) m._home.appendChild(m);
+      if (m._backdrop) { m._backdrop.remove(); m._backdrop = null; }
+      if (m._esc) { document.removeEventListener('keydown', m._esc); m._esc = null; }
+    });
   }
 
   /* ═══ ضغط الصورة قبل التخزين ═══
@@ -1595,24 +1628,46 @@
 
   // منتقي الصور
   function openPicker(cb) {
+    /* نقفل أي نافذة صورة تانية مفتوحة — عشان ما يبقاش فيه أكتر من واحدة */
+    closeAllPickersExcept(null);
+    Array.prototype.slice.call(document.querySelectorAll('.modal.img-picker-modal')).forEach(function (m) {
+      m.remove();
+    });
+
     var wrap = document.createElement('div');
-    wrap.className = 'modal';
+    wrap.className = 'modal img-picker-modal';
     wrap.innerHTML = '<div class="modal-card" style="width:min(760px,100%)">' +
       '<h3>اختار صورة</h3>' +
       '<div class="imgs-gallery" style="max-height:60vh;overflow:auto">' +
       images.map(function (im) {
+        var dims = im.dim ? im.dim : (im.w && im.h ? (im.w + '×' + im.h) : '');
+        var badge = (im.w && im.h && Math.abs(im.w - im.h) < 40) ? '🟩' : '⬜';
+        var used = countItemsUsing(im.path);
         return '<div class="img-card" data-p="' + esc(im.path) + '">' +
-          '<img data-imgpath="' + esc(im.path) + '" src="" alt="">' +
-          '<div class="img-meta"><b>' + esc(im.name) + '</b></div></div>';
+          '<img data-imgpath="' + esc(im.path) + '" src="" alt="" loading="lazy">' +
+          '<div class="img-meta"><b>' + esc(im.name) + '</b>' +
+            (dims ? ' <small>' + esc(dims) + '</small>' : '') + ' ' + badge +
+            (used ? ' · <b class="ip-use">📌 ' + used + ' صنف</b>' : '') +
+          '</div></div>';
       }).join('') + '</div>' +
       '<div class="modal-actions" style="margin-top:16px"><button class="btn ghost" data-cancel>إلغاء</button></div>' +
       '</div>';
     document.body.appendChild(wrap);
+
+    function close() { if (wrap.parentNode) wrap.remove(); }
     wrap.querySelectorAll('[data-p]').forEach(function (c) {
-      c.onclick = function () { cb(c.dataset.p); wrap.remove(); };
+      c.onclick = function () {
+        var p = c.dataset.p;
+        close();
+        cb(p);
+      };
     });
-    wrap.querySelector('[data-cancel]').onclick = function () { wrap.remove(); };
-    wrap.onclick = function (e) { if (e.target === wrap) wrap.remove(); };
+    wrap.querySelector('[data-cancel]').onclick = close;
+    wrap.onclick = function (e) { if (e.target === wrap) close(); };
+
+    /* نملا الصور (من IndexedDB لو مرفوعة) */
+    hydrateImgs(wrap);
+    fillDims(wrap);
   }
 
   /* ═══════════ 10) النصوص ═══════════ */
