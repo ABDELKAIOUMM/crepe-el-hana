@@ -136,6 +136,12 @@
       });
     }
 
+    /* ═══ رقم المراجعة (rev) في الملف المنشور ═══
+       الزائر بيقارن ده بالمحفوظ عنده ⇒ لو مختلف، بيحمّل الأحدث.
+       ده يمنع ظهور محتوى قديم (صور/أسعار) بعد أي نشر. */
+    if (!d.rev) d.rev = 1;
+    d.rev = parseInt(d.rev, 10) || 1;
+
     var out = JSON.stringify(d, null, 2);
     files.push({ path: 'data.json', content: utf8ToBase64(out), type: 'json' });
 

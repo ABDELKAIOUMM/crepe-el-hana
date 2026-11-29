@@ -1103,3 +1103,46 @@ body.wa-open .wa-orderfab{opacity:0;pointer-events:none;transform:scale(.9)}
 
 /* بديل الأيقونة لو صورة القسم matura */
 .cat-fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:70px;background:linear-gradient(145deg,#1c1713,#120f0d)}
+
+
+/* ══════════════════════════════════════════════════════════
+   هيكل التحميل (skeleton)
+   ──────────────────────────────────────────────────────────
+   بدل ما نعرض محتوى قديم لثواني، بنعرض هيكل تحميل بسيط
+   لحد ما data.json يوصل. ده بيمنع "وميض" الصور القديمة.
+   ══════════════════════════════════════════════════════════ */
+.sk-card{
+  background:var(--card,#161311);
+  border:1px solid var(--line,#2a241f);
+  border-radius:16px;
+  overflow:hidden;
+  padding:0 0 14px;
+}
+.sk-img{
+  aspect-ratio:4/3;
+  background:linear-gradient(100deg,#1c1815 30%,#272120 50%,#1c1815 70%);
+  background-size:220% 100%;
+  animation:skShimmer 1.3s linear infinite;
+}
+.sk-line{
+  height:11px;
+  margin:12px 14px 0;
+  border-radius:6px;
+  background:linear-gradient(100deg,#1c1815 30%,#272120 50%,#1c1815 70%);
+  background-size:220% 100%;
+  animation:skShimmer 1.3s linear infinite;
+}
+.sk-line.short{width:45%;margin-top:8px;opacity:.6}
+.sk-tabs{
+  display:inline-block;width:180px;height:42px;border-radius:999px;
+  background:linear-gradient(100deg,#1c1815 30%,#272120 50%,#1c1815 70%);
+  background-size:220% 100%;
+  animation:skShimmer 1.3s linear infinite;
+}
+@keyframes skShimmer{
+  0%{background-position:120% 0}
+  100%{background-position:-120% 0}
+}
+@media (prefers-reduced-motion:reduce){
+  .sk-img,.sk-line,.sk-tabs{animation:none}
+}

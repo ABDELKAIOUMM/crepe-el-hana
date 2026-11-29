@@ -419,6 +419,54 @@
   /* نصدّر دالة إعادة التطبيق عشان site.js يناديها بعد رسم الصفحة */
   window.__reapplyContent = function(){ applyContent(window.__CONTENT_OVERRIDE); };
 
+  /* ══════════════════════════════════════════════════════════
+     بصمة المحتوى (content fingerprint)
+     ──────────────────────────────────────────────────────────
+     المشكلة: المتصفح بيحفظ نسخة من data.json في localStorage.
+     لما اللوحة تنشر تعديل جديد، النسخة المحفوظة في متصفح الزائر
+     بتفضل قديمة ⇒ الزائر بيشوف صور/أسعار قديمة لحد ما الـmerge
+     يحدّثها (أو مايحدّثش خالص لو المسارات احذفت).
+
+     الحل: data.json يحمل رقم مراجعة (rev). كل ما اللوحة تنشر،
+     الـrev بيزيد. لو الـrev المنشور مختلف عن المحفوظ ⇒ النسخة
+     المحلية قديمة ⇒ بنحدّثها أو بنمسحها.
+
+     ده بيمنع ظهور محتوى قديم نهائياً — مهما كان الكاش.
+     ══════════════════════════════════════════════════════════ */
+  function contentRev(d){
+    if(!d) return 0;
+    if(d.rev) return parseInt(d.rev,10)||0;
+    /* مفيش rev ⇒ نحسب بصمة من المحتوى نفسه */
+    try{
+      var s=JSON.stringify({m:d.menu,c:d.catalog,ct:d.content,i:(d._images||[]).map(function(x){return x.path;})});
+      var h=0;
+      for(var i=0;i<s.length;i++){ h=((h<<5)-h+s.charCodeAt(i))|0; }
+      return Math.abs(h);
+    }catch(e){ return 0; }
+  }
+  window.__contentRev = contentRev;
+
+  /* بنشيل النسخة المحلية القديمة من localStorage */
+  function purgeStaleLocal(rev){
+    try{
+      var ls=JSON.parse(localStorage.getItem(LS_KEY)||'null');
+      if(!ls) return false;
+      var localRev = (ls.rev !== undefined && ls.rev !== null) ? parseInt(ls.rev,10)||0 : null;
+      /* ⚠️ أمان: لو النسخة المحلية فيها تعديلات المستخدم (rev أعلى من المنشور)
+         ⇒ ما نمسحهاش أبداً! التعديلات دي شغل المستخدم وهو لسه ما نشرهاش. */
+      if(localRev !== null && localRev > rev) return false;
+      /* لو مفيش rev في المحفوظ ⇒ نعتبره قديم (الملف المنشور فيه rev دايماً)
+         وده بالظبط حالة المتصفحات القديمة اللي عندها بيانات قديمة. */
+      if(localRev === null) localRev = -1;
+      if(localRev === rev) return false;            /* متطابق — سيبه */
+      /* مختلف ⇒ محفوظ قديم */
+      localStorage.removeItem(LS_KEY);
+      try{ localStorage.removeItem(SCALE_KEY); }catch(e){}
+      return true;
+    }catch(e){ return false; }
+  }
+  window.__purgeStaleLocal = purgeStaleLocal;
+
   /* ── نطبّق التعديلات ── */
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { saved = null; }
@@ -436,6 +484,44 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var base = d || {};
+
+        /* ═══ 0) بصمة المحتوى: لو النسخة المحفوظة قديمة ⇒ بنمسحها ═══
+           (منع ظهور محتوى قديم للزائر — مهم جداً بعد حذف/تغيير الصور) */
+        var pubRev=contentRev(base);
+        var purged=false;
+        if(purgeStaleLocal(pubRev)){
+          purged=true;
+          console.warn('[Site] النسخة المحفوظة كانت قديمة — اتمسحت وبنحمّل الأحدث');
+          try{ localStorage.removeItem(IMGS_KEY); }catch(e){}
+        }
+
+        /* ═══ 0ب) لو اتمسحت ⇒ نحمّل المنشور نقي (من غير دمج) ═══
+           ده يضمن إن الزائر يشوف آخر نشر بالظبط. */
+        if(purged){
+          window.__MENU_OVERRIDE = base.menu;
+          window.__CONTENT_OVERRIDE = base.content;
+          window.__RESTAURANT_OVERRIDE = base.restaurant;
+          window.__CATALOG_OVERRIDE = buildCatalogFromMenu(base.menu, base.catalog, null);
+          window.__SIZEKEYS_OVERRIDE = base.sizeKeys;
+          window.__EXTRAS_OVERRIDE = base.extras;
+          window.__IMAGES_MANIFEST = base._images;
+          /* ═══ نكتب النسخة المنشورة في localStorage بالـrev الجديد ═══
+             عشان المرة الجاية المقارنة تعرف إننا محدّثين. */
+          try{
+            var __fresh=JSON.parse(JSON.stringify(base));
+            __fresh.rev=pubRev;
+            localStorage.setItem(LS_KEY, JSON.stringify(__fresh));
+          }catch(e){}
+          injectUploadedImages(function () {
+            applyContent(window.__CONTENT_OVERRIDE);
+            if (typeof window.markDataReady === 'function') window.markDataReady('published');
+            (function tryReapply(attempt) {
+              if (typeof window.__reapplyData === 'function') { window.__reapplyData(); return; }
+              if (attempt < 40) setTimeout(function () { tryReapply(attempt + 1); }, 50);
+            })(0);
+          });
+          return;   /* خلاص — مش بنكمل الدمج */
+        }
 
         /* 1) قائمة الأصناف: item-wise merge
               - اللي في المحفوظ (تعديل المستخدم) → يفضل
@@ -530,6 +616,19 @@
         }
 
         applyContent(window.__CONTENT_OVERRIDE);
+        /* ═══ نكتب الـrev المنشور في النسخة المحلية ═══
+           عشان المرة الجاية المقارنة تعرف إن النسخة دي محدّثة. */
+        try {
+          var __ls=JSON.parse(localStorage.getItem(LS_KEY)||'null');
+          if(__ls){
+            /* ⚠️ ما ن loweringش الـrev لو كان أعلى (تعديلات غير منشورة) */
+            var __lr = parseInt(__ls.rev,10)||0;
+            __ls.rev = (__lr > pubRev) ? __lr : pubRev;
+            localStorage.setItem(LS_KEY, JSON.stringify(__ls));
+          }
+        } catch(e){}
+        /* ═══ البيانات جاهزة ⇒ نرسم بالبيانات صح (مش بالافتراضية القديمة) ═══ */
+        if (typeof window.markDataReady === 'function') window.markDataReady('local+published');
         /* ═══ مهم: إعادة الرسم لازم تتم بعد ما site.js يجهّز دواله ═══
            أحياناً الـfetch بيخلص قبل ما site.js يتحمّل → بنحفظ الدالة
            ونتknظر لحد ما تكون جاهزة (poll خفيف) */
@@ -556,6 +655,7 @@
         if (saved._images) window.__IMAGES_MANIFEST = saved._images;
         repairDeadPaths(window.__MENU_OVERRIDE, window.__CONTENT_OVERRIDE, window.__CATALOG_OVERRIDE, null, window.__IMAGES_MANIFEST);
         applyContent(window.__CONTENT_OVERRIDE);
+        if (typeof window.markDataReady === 'function') window.markDataReady('local');
         (function tryReapply(attempt) {
           if (typeof window.__reapplyData === 'function') {
             window.__reapplyData();
@@ -579,9 +679,15 @@
         /* ═══ الصور المرفوعة من IndexedDB (لو موجودة على الجهاز) ═══ */
         injectUploadedImages(function () {
           applyContent(d.content);
+          if (typeof window.markDataReady === 'function') window.markDataReady('published');
           if (window.__reapplyData) window.__reapplyData();
         });
       })
-      .catch(function () { /* تجاهل */ });
+      .catch(function () {
+        /* فشل تحميل data.json ⇒ نستخدم الافتراضي المولّد منه (مطابق 100%)
+           ونعلن جاهزية عشان نرسم بدل ما نفضل على skeleton */
+        if (typeof window.markDataReady === 'function') window.markDataReady('fallback');
+        if (window.__reapplyData) window.__reapplyData();
+      });
   }
 })();
