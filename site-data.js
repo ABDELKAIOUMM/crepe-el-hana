@@ -14,6 +14,54 @@
      الـcatalog هو نفس الأصناف بصيغة تانية (title/crumb/intro/items price).
      بنبدأ من catalog المنشور (base) ونحدّث كل صنف بالبيانات من الـmenu المدمج،
      وبنضيف أقسام/أصناف جديدة لو المستخدم زادها. */
+  /* ═══ خريطة صور السلامة من الثوابت المولّدة في site.js ═══
+     (= data.json وقت البناء). لو>data.json المنشور ناقص/تالف،
+     بنرجع الصورة الصح من هنا بدل ما الكارت يطلع فاضي. */
+  var _SAFE_IMG = null;
+  function safeImg() {
+    if (_SAFE_IMG) return _SAFE_IMG;
+    var map = {};
+    try {
+      /* ⚠️ site-data.js بيتحمّل قبل site.js ⇒ الثوابت ممكن تكون لسه
+         مش موجودة. فبنحسبها lazily أول ما نحتاجها. */
+      var m = (typeof __menu_default !== 'undefined') ? __menu_default : null;
+      (m || []).forEach(function (sec) {
+        (sec.items || []).forEach(function (it) {
+          if (it && it.img) map[it.id || it.name] = it.img;
+        });
+      });
+      var c = typeof __catalog_default !== 'undefined' ? __catalog_default : null;
+      if (c) Object.keys(c).forEach(function (k) {
+        (c[k].items || []).forEach(function (it) {
+          if (it && it.img && !map[it.id || it.name]) map[it.id || it.name] = it.img;
+        });
+      });
+    } catch (e) {}
+    _SAFE_IMG = map;
+    return map;
+  }
+
+  /* ═══ إصلاح أصناف الـmenu اللي بلا صورة ═══
+     لو الـdata.json المنشور ناقص (نشر تالف / سباق) ⇒ الصنف بيبقى فاضي.
+     بنجيب الصورة من الثوابت المولّدة (data.json وقت البناء).
+     وبنشيل علامة __noImg عشان متتشرش وتلبس الصورة للأبد. */
+  function repairMenuImages(menu) {
+    if (!menu || !menu.length) return menu;
+    var map = safeImg();
+    var n = 0;
+    menu.forEach(function (sec) {
+      (sec.items || []).forEach(function (it) {
+        if (it.__noImg) { delete it.__noImg; n++; }
+        if (!it.img) {
+          var alt = map[it.id] || map[it.name];
+          if (alt) { it.img = alt; n++; }
+        }
+      });
+    });
+    if (n) console.warn('[Site] تم استرجاع ' + n + ' صورة صنف مفقودة');
+    return menu;
+  }
+
   function buildCatalogFromMenu(menu, baseCatalog, savedCatalog) {
     var out = {};
     /* 1) ننسخ الأساس (catalog المنشور) */
@@ -63,7 +111,7 @@
             id: it.id || (key + '-' + it.name),
             name: it.name,
             price: effectivePrice(it),
-            img: it.img || '',
+            img: it.img || safeImg()[it.id] || safeImg()[it.name] || '',
             tag: 'مميز',
             desc: it.desc || '',
             menuKey: key
@@ -76,8 +124,17 @@
         var ci = out[key].items[idx];
         if (it.name) ci.name = it.name;
         if (it.desc !== undefined && it.desc !== null) ci.desc = it.desc;
-        /* الصورة: لو المستخدم رفع صورة ⇒ لازم تنطبق */
-        if (it.img !== undefined && it.img !== null) ci.img = it.img;
+        /* الصورة: لو المستخدم رفع صورة ⇒ لازم تنطبق.
+           ⚠️ لكن لو الـmenu رجّع صورة فاضية (img='') مش بنمسح الصورة
+              الموجودة في الـcatalog! كانت الصفحة بتفقد صور أصناف كاملة
+              لو الـmenu اتنشر ناقص (نشر تالف / سباق مع data.json).
+              الحماية: لو الـcatalog عنده صورة والـmenu فاضي ⇒ نخلي الـcatalog. */
+        if (it.img !== undefined && it.img !== null && it.img !== '') {
+          ci.img = it.img;
+        } else if (!ci.img) {
+          /* الاتنين فاضيين ⇒ نجيب الصورة من الثوابت المولّدة (لو موجودة) */
+          ci.img = safeImg()[it.id] || safeImg()[it.name] || '';
+        }
         /* السعر: من الأحجام أو السعر المفرد */
         var p = effectivePrice(it);
         if (p !== null && p !== undefined) ci.price = p;
@@ -567,7 +624,7 @@
         /* ═══ 0ب) لو اتمسحت ⇒ نحمّل المنشور نقي (من غير دمج) ═══
            ده يضمن إن الزائر يشوف آخر نشر بالظبط. */
         if(purged){
-          window.__MENU_OVERRIDE = base.menu;
+          window.__MENU_OVERRIDE = repairMenuImages(base.menu);
           window.__CONTENT_OVERRIDE = base.content;
           window.__RESTAURANT_OVERRIDE = base.restaurant;
           window.__CATALOG_OVERRIDE = buildCatalogFromMenu(base.menu, base.catalog, null);
@@ -618,14 +675,25 @@
               for (var k in si) {
                 if (Object.prototype.hasOwnProperty.call(si, k)) merged[k] = si[k];
               }
-              // لو المستخدم حذف الصورة (img = '' فارغ) → نخلّيها بدون صورة
-              // ومش نرجّع الصورة الأصلية من base
+              /* ═══ لو المستخدم حذف الصورة (img = '' فارغ) → نخلّيها بدون صورة ═══
+                 ⚠️ مهم: بنشيل __noImg من النسخة المحفوظة.
+                 السبب: __noImg كان بيتكتب في localStorage ⇒ ولّى «لاصق»:
+                 مرة واحدة تتمسح صورة بالغلط، تفضل ممسوحة للأبد.
+                 دلوقتي: العلامة بتتحسب وقت الدمج بس، وماحدش بيحفظها. */
               if (si.img === '' || si.img === null) {
-                merged.img = '';
-                merged.__noImg = 1;
+                /* نتأكد إن الصورة المنشورة موجودة فعلاً قبل ما نحذفها.
+                   (لو data.json لسه ما اتحدّث، ماتفقدش الصورة بالغلط) */
+                var baseHasImg = !!(bi && bi.img);
+                if (baseHasImg) {
+                  merged.img = '';
+                  merged.__noImg = 1;
+                } else {
+                  merged.img = '';
+                }
               } else {
                 delete merged.__noImg;
               }
+              delete merged.__noImg;   /* العلامة مش بتتخزّن */
               // بس لو المحفوظ كان قديم ومش فيه حقول جديدة (زي id) نكملها من base
               if (!merged.id) merged.id = bi.id;
               return merged;
@@ -641,7 +709,7 @@
           });
         }
 
-        window.__MENU_OVERRIDE = mergedMenu.length ? mergedMenu : saved.menu;
+        window.__MENU_OVERRIDE = repairMenuImages(mergedMenu.length ? mergedMenu : saved.menu);
         /* ═══ catalog مولّد من الـmenu المدمج ═══
            الـCMS بيعدّل data.menu، والـcatalog مصفوفة موازية لوحدها.
            لو اعتمدنا على catalog المحفوظ بس، أي تعديل على صورة/اسم صنف
@@ -713,7 +781,7 @@
       .catch(function () {
         /* فشل الـfetch → نرجع للمحفوظ زي ما كان */
         if (saved.menu) {
-          window.__MENU_OVERRIDE = saved.menu;
+          window.__MENU_OVERRIDE = repairMenuImages(saved.menu);
           window.__CONTENT_OVERRIDE = saved.content;
           window.__RESTAURANT_OVERRIDE = saved.restaurant;
           window.__CATALOG_OVERRIDE = (saved.catalog && Object.keys(saved.catalog).length)
@@ -738,7 +806,7 @@
     fetch('data.json?v=' + Date.now())
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        window.__MENU_OVERRIDE = d.menu;
+        window.__MENU_OVERRIDE = repairMenuImages(d.menu);
         window.__CONTENT_OVERRIDE = d.content;
         window.__RESTAURANT_OVERRIDE = d.restaurant;
         window.__CATALOG_OVERRIDE = buildCatalogFromMenu(window.__MENU_OVERRIDE, d.catalog, null);

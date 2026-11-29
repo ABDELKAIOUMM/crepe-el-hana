@@ -139,6 +139,37 @@
       if (p && !stillUsed[p]) effDel[p] = 1;
     });
 
+    /* ═══ شبكة أمان: صنف بلا صورة ⇒ بندوّر له على صورة مناسبة ═══
+       (من الـmanifest المنشور). الهدف: ما ينشرش صنف فاضي لما متاح صورة ليه.
+       مهم: بنتجنّب صور الأقسام (section-*.webp) لأنها صورة القسم مش المنتج. */
+    var manPaths = (d._images || []).map(function (im) { return im && im.path; }).filter(Boolean);
+    var realByName = {};
+    manPaths.forEach(function (p) {
+      var stem = p.replace(/\.[a-z0-9]+$/i, '');
+      if (/-[0-9]+$/.test(stem)) stem = stem.replace(/-[0-9]+$/, '');
+      if (stem.indexOf('real-') === 0) realByName[stem] = p;
+    });
+    var bySection = {};
+    manPaths.forEach(function (p) {
+      var m = p.match(/^assets\/webp\/real-(.+?)-[^/]*\.webp$/);
+      if (m) {
+        var sec = m[1];
+        if (!/-\d+$/.test(sec)) {
+          (bySection[sec] = bySection[sec] || []).push(p);
+        }
+      }
+    });
+    (d.menu || []).forEach(function (sec) {
+      var secTitle = sec.title || sec.key;
+      var pool = bySection[secTitle] || [];
+      (sec.items || []).forEach(function (it, i) {
+        if (it.img) return;
+        var stem = 'real-' + it.name;
+        if (realByName[stem]) { it.img = realByName[stem]; return; }
+        if (pool.length) it.img = pool[i % pool.length];
+      });
+    });
+
     if (d._images && d._images.length) {
       var byPath = {};
       d._images.forEach(function (im) {
