@@ -500,6 +500,8 @@ textarea.inp{min-height:78px;resize:vertical;line-height:1.6}
 .img-meta{padding:9px 11px}
 .img-meta b{display:block;font-size:12px;word-break:break-all;font-weight:700}
 .img-meta small{color:var(--muted);font-size:11px}
+/* المسار يتفلوب على سطرين بدل ما يتقص */
+.img-meta small.path{display:block;word-break:break-all;line-height:1.5;direction:ltr;text-align:left;opacity:.75}
 .img-dim{
   position:absolute;top:7px;right:7px;background:#000000b3;color:#fff;
   border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;
@@ -810,3 +812,98 @@ select option:checked{
 }
 .pub-log:empty { display: none; }
 .pub-log-line { white-space: pre-wrap; word-break: break-word; }
+
+/* ═══════════════════════════════════════════════════
+   أدوات حذف الصور
+   ═══════════════════════════════════════════════════ */
+.img-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin: 18px 0 14px;
+  background: #141414;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.img-toolbar-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.img-toolbar-info b { color: var(--orange); font-weight: 700; }
+.img-toolbar-sep {
+  width: 1px; height: 18px; background: var(--line);
+}
+.img-toolbar-acts {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.chk {
+  display: inline-flex; align-items: center; gap: 6px;
+  cursor: pointer; user-select: none; font-size: 13px;
+}
+.chk input { accent-color: var(--orange); width: 15px; height: 15px; cursor: pointer; }
+
+/* علامة على الكارت المحدد */
+.img-card.marked {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.img-card.marked::after {
+  content: '✓';
+  position: absolute;
+  top: 7px; left: 7px;
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  background: var(--orange);
+  color: #111;
+  border-radius: 50%;
+  font-size: 13px; font-weight: 800;
+  z-index: 3;
+}
+.img-card { position: relative; }
+
+/* زر الحذف على كل صورة */
+.img-del {
+  position: absolute;
+  top: 6px; right: 6px;
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  background: rgba(0,0,0,.72);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 50%;
+  font-size: 13px; line-height: 1;
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity .15s, background .15s;
+}
+.img-card:hover .img-del { opacity: 1; }
+.img-del:hover { background: #dc2626; border-color: #dc2626; }
+.img-del:focus-visible { opacity: 1; outline: 2px solid var(--orange); outline-offset: 2px; }
+
+/* شارة حجم الصورة */
+.img-kb {
+  position: absolute;
+  top: 6px; left: 6px;
+  background: rgba(0,0,0,.68);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* بانر "غير مستخدمة" */
+.img-unused {
+  color: var(--muted);
+  opacity: .75;
+  font-style: italic;
+}

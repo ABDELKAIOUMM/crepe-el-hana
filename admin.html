@@ -123,6 +123,20 @@
       <div class="upload-preview" id="upPreview" hidden></div>
 
       <h3 class="sub-title">معرض الصور</h3>
+      <div class="img-toolbar">
+        <div class="img-toolbar-info">
+          <span id="imgStats">—</span>
+          <span class="img-toolbar-sep"></span>
+          <label class="chk"><input type="checkbox" id="imgSelMode"><span>وضع التحديد المتعدد</span></label>
+        </div>
+        <div class="img-toolbar-acts">
+          <button class="btn ghost sm" id="imgSelUnused" title="حدد كل الصور اللي مش مستخدمة في أي صنف">🎯 تحديد غير المستخدمة</button>
+          <button class="btn ghost sm" id="imgSelAll">☑️ تحديد الكل</button>
+          <button class="btn ghost sm" id="imgSelNone">✖️ إلغاء التحديد</button>
+          <button class="btn danger sm" id="imgDelSel" disabled>🗑️ حذف المحدد (<span id="imgDelCount">0</span>)</button>
+          <button class="btn danger ghost sm" id="imgCleanUnused" title="احذف كل الصور اللي مش مستخدمة في أي صنف">🧹 تنظيف غير المستخدمة</button>
+        </div>
+      </div>
       <div class="imgs-gallery" id="imgsGallery"></div>
       <div class="panel-foot">
         <button class="btn danger ghost" id="delImg">− حذف الصورة المحددة</button>

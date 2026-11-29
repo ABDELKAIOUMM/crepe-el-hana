@@ -83,25 +83,57 @@
     return btoa(bin);
   }
 
+  /* حذف ملف من الـrepo (عشان الصور المحذوفة تتفضّى مساحة فعلاً) */
+  function deleteFile(repo, branch, path, sha, message, token) {
+    return fetch(apiBase(repo) + encodeURIComponent(path), {
+      method: 'DELETE',
+      headers: Object.assign({}, headers(token), { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ message: message, sha: sha, branch: branch })
+    }).then(function (r) {
+      if (r.status === 404) return { deleted: false, missing: true };
+      return r.json().then(function (j) {
+        if (!r.ok && r.status !== 204) throw new Error(j.message || ('HTTP ' + r.status));
+        return { deleted: true };
+      });
+    });
+  }
+
   /* ═══════════ نجمع الحزم المطلوب نشرها ═══════════
      - data.json: بيانات الموقع بعد التعديلات
      - assets/upload/*: الصور المرفوعة (base64 من IndexedDB) */
-  function collectPayload(CH, data) {
+  function collectPayload(CH, data, deleted) {
     var files = [];
 
     /* ═══ تنظيف البيانات قبل النشر ═══
        1) نشيّل التكرار من الـmanifest (نفس المسار بيتكرر بعد كل نشر)
-       2) نوحّد مسارات الصور المرفوعة (أسماء ملفات آمنة) */
+       2) نوحّد مسارات الصور المرفوعة (أسماء ملفات آمنة)
+       3) نستثني الصور المحذوفة من الـCMS (tombstones) */
     var d = JSON.parse(JSON.stringify(data || {}));
+    var del = deleted || {};
 
     if (d._images && d._images.length) {
       var byPath = {};
       d._images.forEach(function (im) {
         if (!im || !im.path) return;
+        if (del[im.path]) return;                 /* ═══ محذوفة — متنشرهاش ═══ */
         if (!byPath[im.path]) byPath[im.path] = im;
         else if (im.dataUrl && !byPath[im.path].dataUrl) byPath[im.path] = im;
       });
       d._images = Object.keys(byPath).map(function (k) { return byPath[k]; });
+    }
+
+    /* ═══ نشيل الصور المحذوفة من أصناف ومن الأقسام ═══
+       (لو فضلت تشير لصورة محذوفة، الزائر هيشوف صورة مكسورة) */
+    if (d.menu && d.menu.length) {
+      d.menu.forEach(function (sec) {
+        (sec.items || []).forEach(function (it) { if (it.img && del[it.img]) it.img = ''; });
+      });
+    }
+    if (d.catalog && typeof d.catalog === 'object') {
+      Object.keys(d.catalog).forEach(function (k) {
+        var c = d.catalog[k];
+        (c.items || []).forEach(function (it) { if (it.img && del[it.img]) it.img = ''; });
+      });
     }
 
     var out = JSON.stringify(d, null, 2);
@@ -113,6 +145,7 @@
       jobs.push(
         CH.idbKeys().then(function (keys) {
           return Promise.all(keys.map(function (k) {
+            if (del[k]) return null;              /* ═══ محذوفة — مترفعهاش ═══ */
             return CH.idbGet(k).then(function (du) {
               if (!du) return null;
               var m = /^data:image\/(\w+);base64,(.*)$/.exec(du);
@@ -135,6 +168,12 @@
     var token = opts.token || getToken();
     var CH = window.CH || {};
     var data = opts.data;
+    /* ═══ قائمة الصور المحذوفة (tombstones) ═══
+       بنمرّرها للنشر عشان:
+       1) ما تتنشرش في الـmanifest
+       2) ملفاتها المرفوعة على GitHub تتحذف فعلاً */
+    var deleted = opts.deleted || {};
+    if (!deleted || typeof deleted !== 'object') deleted = {};
 
     if (!token) return Promise.reject(new Error('مفيش توكن — حطه في إعدادات النشر'));
     if (!data) return Promise.reject(new Error('مفيش بيانات للنشر'));
@@ -142,7 +181,7 @@
     var log = opts.onLog || function () {};
 
     log('⏳ بنجمع الملفات…');
-    return collectPayload(CH, data).then(function (files) {
+    return collectPayload(CH, data, deleted).then(function (files) {
       log('📦 ' + files.length + ' ملف جاهز للنشر');
       var msg = '🚀 نشر من لوحة التحكم: ' + new Date().toISOString().slice(0, 16).replace('T', ' ');
 
@@ -162,9 +201,34 @@
           });
         });
       });
+      /* ═══ حذف الصور المحذوفة من الـrepo فعلاً ═══
+         (ده اللي بيفضّي مساحة GitHub — مجرد شيلها من الـmanifest مش كفاية) */
+      var delPaths = Object.keys(deleted).filter(function (p) {
+        return p && p.indexOf('assets/upload/') === 0;
+      });
+      var delChain = Promise.resolve();
+      var delDone = 0;
+      delPaths.forEach(function (p) {
+        delChain = delChain.then(function () {
+          return getFile(repo, branch, p, token).then(function (ex) {
+            if (!ex) return null;                       /* مش موجودة — خلاص */
+            return deleteFile(repo, branch, p, ex.sha, msg + ' (حذف ' + p + ')', token)
+              .then(function () {
+                delDone++;
+                log('🗑️ اتحذفت من السيرفر: ' + p + ' (' + delDone + '/' + delPaths.length + ')');
+              });
+          }).catch(function (e) {
+            log('⚠️ متحذفش ' + p + ': ' + (e && e.message ? e.message : e));
+          });
+        });
+      });
+
       return chain.then(function () {
-        log('🎉 تم النشر بنجاح على ' + repo + ' (' + branch + ')');
-        return { files: files.length };
+        return delChain.then(function () {
+          log('🎉 تم النشر بنجاح على ' + repo + ' (' + branch + ')');
+          if (delDone) log('🧹 اتحذفت ' + delDone + ' صورة من السيرفر — فضيت مساحة');
+          return { files: files.length, deleted: delDone };
+        });
       });
     });
   }
