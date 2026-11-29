@@ -494,7 +494,29 @@
     }
 
     // محتوى/مطعم/كتالوج: لو المحفوظ فيه شغل، يفضّل
-    if (saved.content && Object.keys(saved.content).length) out.content = saved.content;
+    if (saved.content && Object.keys(saved.content).length) {
+      /* ═══ مهم: بندمج content subsection-by-subsection مش بنستبدله كله ═══
+         الاستبدال الكامل كان بيمسح content.sections لو كانت فايضة/ناقصة
+         في المتصفح ⇒ تبويب «الأقسام» بيطلع فاضي.
+         هنا: كل قسم فرعي لو موجود في المحفوظ يبقى له الأولوية،
+         وكل قسم ناقص (زي sections الفايغة) بيتعمر من base. */
+      var sc = saved.content;
+      var bc = base.content || {};
+      var merged = {};
+      /* أولاً: كل مفاتيح base */
+      Object.keys(bc).forEach(function (k) { merged[k] = bc[k]; });
+      /* ثانياً: المحفوظ يبقى له الأولوية (لكن sections بتتعامل معاها صح) */
+      Object.keys(sc).forEach(function (k) {
+        if (k === 'sections') return;                 /* بنتعامل معاه تحت */
+        merged[k] = sc[k];
+      });
+      /* sections: لو المحفوظ فيه أقسام صالحة ⇒ ليها الأولوية،
+         غير كده ⇒ من base. وبعدين بنكمّل الناقص من الـmenu. */
+      var savedSecs = Array.isArray(sc.sections) ? sc.sections.filter(function (s) { return s && s.key; }) : [];
+      var baseSecs = Array.isArray(bc.sections) ? bc.sections.filter(function (s) { return s && s.key; }) : [];
+      merged.sections = savedSecs.length ? savedSecs : baseSecs;
+      out.content = merged;
+    }
     if (saved.restaurant && Object.keys(saved.restaurant).length) out.restaurant = saved.restaurant;
     if (saved.catalog && saved.catalog.length) out.catalog = saved.catalog;
 
@@ -567,9 +589,51 @@
   }
 
   /* ═══════════ 6) الأقسام ═══════════ */
+  /* ═══ ضمان وجود أقسام صالحة ═══
+     data.content.sections هي اللي بتترسم في تبويب «الأقسام».
+     لو كانت ناقصة/فايضة (localStorage قديم أو تالف)، بنعيد بناءها
+     من data.menu — وده المصدر الحقيقي للأقسام في كل الإصدارات. */
+  function ensureSections(cs) {
+    try {
+      if (!data) return cs || [];
+      if (!data.content) data.content = {};
+      var menu = data.menu || [];
+      if (!Array.isArray(cs)) cs = [];
+      /* لو الأرقام مرتبة من 1 لن — نصلّحها */
+      var valid = cs.filter(function (s) { return s && s.key && s.title; });
+      /* لو ناقص مقارنة بالـmenu ⇒ نكمّل من الـmenu */
+      if (menu.length) {
+        var have = {};
+        valid.forEach(function (s) { have[s.key] = 1; });
+        menu.forEach(function (m, i) {
+          if (m && m.key && !have[m.key]) {
+            valid.push({
+              key: m.key,
+              num: String(i + 1).padStart(2, '0'),
+              title: m.title || m.key,
+              desc: m.desc || '',
+              img: m.img || ''
+            });
+          }
+        });
+        /* نرتّب حسب ترتيب الـmenu */
+        var order = {};
+        menu.forEach(function (m, i) { if (m && m.key) order[m.key] = i; });
+        valid.sort(function (a, b) { return (order[a.key] || 99) - (order[b.key] || 99); });
+        valid.forEach(function (s, i) { s.num = String(i + 1).padStart(2, '0'); });
+      }
+      data.content.sections = valid;
+      return valid;
+    } catch (e) { return cs || []; }
+  }
+
   function renderSections() {
     var grid = $('#sectionsGrid');
     var cs = data.content.sections;
+    /* ═══ إصلاح: لو content.sections فايضة أو ناقصة،
+           نبنيها من data.menu (المصدر الحقيقي للأقسام) ═══
+           ده بيحل حالة "الأقسام مش بتظهر" في المتصفح. */
+    cs = ensureSections(cs);
     grid.innerHTML = cs.map(function (s, i) {
       return '' +
         '<div class="sec-card" data-i="' + i + '">' +
