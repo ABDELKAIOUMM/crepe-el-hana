@@ -1057,10 +1057,39 @@
   }
 
   /* كام صنف بيستخدم الصورة دي */
+  /* ═══ كام صورة مستخدمة هذه المسار ═══
+     ⚠️ لازم نحسب/use كلPlaces:
+     - أصناف القائمة (menu[].items[].img)
+     - صور الأقسام (content.sections[].img)  ← كانت ناقصة!
+     كانت ناقصة ⇒ صور الأقسام (section-*.webp) بتظهر «غير مستخدمة»
+     ⇒ وزرار «تنظيف غير المستخدم» كان هيمسحها من السيرفر
+        ويفصل صورة كل قسم عن موقعه! */
+  /* المسار «الأصلي» للصورة: بنشيل رقم الحجم (-400/-600/-800/-1200)
+     عشان نساوي بين الصورة الأصلية ونسخها الأحجام. */
+  function baseImgPath(path) {
+    if (!path) return '';
+    return String(path).replace(/-(\d{2,4})\.webp$/i, '.webp');
+  }
+
   function countItemsUsing(path) {
     var n = 0;
+    var base = baseImgPath(path);
     (data.menu || []).forEach(function (m) {
-      (m.items || []).forEach(function (it) { if (it.img === path) n++; });
+      (m.items || []).forEach(function (it) {
+        if (it.img === path || baseImgPath(it.img) === base) n++;
+      });
+    });
+    (data.content && data.content.sections || []).forEach(function (sec) {
+      if (sec.img === path || baseImgPath(sec.img) === base) n++;
+    });
+    return n;
+  }
+
+  /* عدد الأقسام اللي بتستخدم الصورة دي */
+  function countSectionsUsing(path) {
+    var n = 0;
+    (data.content && data.content.sections || []).forEach(function (sec) {
+      if (sec.img === path) n++;
     });
     return n;
   }
@@ -1827,15 +1856,45 @@
   /* كل الأصناف اللي بتستخدم صورة معيّنة */
   function itemsUsingPath(path) {
     var out = [];
+    var base = baseImgPath(path);
     (data.menu || []).forEach(function (sec) {
       (sec.items || []).forEach(function (it) {
-        if (it.img === path) out.push({ sec: sec.title || sec.key, key: sec.key, item: it });
+        if (it.img === path || baseImgPath(it.img) === base) out.push({ sec: sec.title || sec.key, key: sec.key, item: it });
       });
     });
     (data.content && data.content.sections || []).forEach(function (s) {
-      if (s.img === path) out.push({ sec: 'قسم', item: s });
+      /* isSec: عشان نعرف دي صورة قسم (مش صورة صنف) ونعرضها صح */
+      if (s.img === path || baseImgPath(s.img) === base) out.push({ sec: 'قسم ' + (s.title || s.key), item: s, isSec: true, secTitle: s.title || s.key });
     });
     return out;
+  }
+
+  /* وصفPlaces: «مستخدمة في ٣ أصناف» / «مستخدمة في قسم البيتزا» */
+  function usedWhere(used) {
+    var items = 0, secs = [];
+    (used || []).forEach(function (u) { if (u.isSec) secs.push(u.secTitle || u.sec); else items++; });
+    var parts = [];
+    if (items) parts.push('مستخدمة في <b>' + items + '</b> ' + (items === 1 ? 'صنف' : 'أصناف'));
+    if (secs.length) parts.push('مستخدمة كـ<b>صورة قسم</b> (' + secs.join('، ') + ')');
+    return parts.join(' و');
+  }
+
+  /* وصف الاستخدام: «مستخدمة في ٣ أصناف» أو «مستخدمة في قسم البيتزا» */
+  function usedLabel(path) {
+    var items = 0, secs = 0, secNames = [];
+    var base = baseImgPath(path);
+    (data.menu || []).forEach(function (m) {
+      (m.items || []).forEach(function (it) {
+        if (it.img === path || baseImgPath(it.img) === base) items++;
+      });
+    });
+    (data.content && data.content.sections || []).forEach(function (sec) {
+      if (sec.img === path || baseImgPath(sec.img) === base) { secs++; secNames.push(sec.title || sec.key); }
+    });
+    var parts = [];
+    if (items) parts.push(items + (items === 1 ? ' صنف' : ' أصناف'));
+    if (secs) parts.push('قسم ' + secNames.join('، '));
+    return 'مستخدمة في ' + parts.join(' + ');
   }
 
   /* حجم الصورة بالكيلوبايت (من dataUrl أو من الـmanifest) */
@@ -1907,11 +1966,41 @@
     return '';
   }
 
+  /* بديل لصورة القسم: صورة قسم تانية موجودة (مش صورة صنف) */
+  function firstAvailableSectionImg(exclude) {
+    var secs = (data.content && data.content.sections) || [];
+    for (var i = 0; i < secs.length; i++) {
+      var p = secs[i].img;
+      if (p && p !== exclude && !deletingPaths[p]) return p;
+    }
+    /* مفيش ⇒ أي صورة section- في القائمة */
+    var cand = images.filter(function (im) {
+      return im.path && im.path.indexOf('section-') >= 0 && im.path !== exclude && !deletingPaths[im.path];
+    });
+    return cand.length ? cand[0].path : '';
+  }
+
   /* حذف فعلي لمجموعة مسارات */
   function deleteImagePaths(paths, opts) {
     opts = opts || {};
     var removed = 0, freedKb = 0;
     var pathsToDel = paths.slice();
+
+    /* ═══ نمدّد المجموعة لتشمل نسخ الأحجام (-400/-800) لنفس الصورة ═══
+       الصورة في data.json ⇒ الصورة الأصلية.
+       الـ-400/-800 ملفات مشتقّة (بتتولّد من srcset) ⇒ لازم تتحذف معاها،
+       وإلا هتفضل موجودة في السيرفر من غير أي مرجع (공간 ضايعة). */
+    var family = {};
+    pathsToDel.forEach(function (p) {
+      family[baseImgPath(p)] = 1;
+      var stem = String(p).replace(/\.webp$/i, '');
+      [400, 600, 800, 1200].forEach(function (w) { family[stem + '-' + w + '.webp'] = 1; });
+    });
+    images.forEach(function (im) {
+      if (im && im.path && family[baseImgPath(im.path)] && pathsToDel.indexOf(im.path) === -1) {
+        pathsToDel.push(im.path);
+      }
+    });
     pathsToDel.forEach(function (p) {
       images.forEach(function (im) { if (im.path === p) freedKb += imageKb(im); });
     });
@@ -1958,7 +2047,7 @@
         '<button type="button" class="img-del" data-delimg="' + esc(im.path) + '" title="حذف الصورة">✕</button>' +
         '<div class="img-meta"><b>' + esc(im.name) + '</b>' +
         '<small class="path">' + esc(im.path) + '</small>' +
-        (used ? '<small class="img-used">مستخدمة في ' + used + ' صنف</small>'
+        (used ? ('<small class="img-used">' + usedLabel(im.path) + '</small>')
               : '<small class="img-unused">غير مستخدمة</small>') +
         '</div>' +
       '</div>';
@@ -2004,8 +2093,15 @@
     for (var i = 0; i < used.length; i++) {
       if (used[i].key) { secKey = used[i].key; break; }
     }
+    /* ═══ لو الصورة دي صورة قسم ⇒ البديل لازم يكون صورة قسم تانية ═══
+       (مش صورة صنف!) — وإلا صورة البيتزا هتتبدّل بصورة طبق بasta. */
+    var isSectionOnly = used.length > 0 && used.every(function (u) { return u.isSec; });
+    if (isSectionOnly) {
+      var secFb = firstAvailableSectionImg(path);
+      if (secFb) { fallback = secFb; secKey = ''; }
+    }
     var secObj = null;
-    (data.menu || []).forEach(function (m) { if (m.key === secKey) secObj = m; });
+    if (!isSectionOnly) (data.menu || []).forEach(function (m) { if (m.key === secKey) secObj = m; });
     /* 1) من نفس القسم: أول صورة منشورة (مش مرفوعة) — دي الأفضل */
     if (secObj) {
       for (var j = 0; j < (secObj.items || []).length; j++) {
@@ -2016,7 +2112,13 @@
       }
     }
     /* 2) من قائمة الصور المنشورة (manifest) — فيها صور Commons الأصلية */
-    if (!fallback) {
+    if (!fallback && isSectionOnly) {
+      var secCand = images.filter(function (im) {
+        return im.path && im.path.indexOf('section-') >= 0 && im.path !== path && !deletingPaths[im.path];
+      });
+      if (secCand.length) fallback = secCand[0].path;
+    }
+    if (!fallback && !isSectionOnly) {
       /* صور القسم نفسه: assets/webp/real-<قسم>-*.webp */
       var secPrefix = 'assets/webp/real-' + (secObj ? (secObj.title || secKey) : '');
       var cand = images.filter(function (im) {
@@ -2051,7 +2153,7 @@
     dlg.innerHTML = '<div class="modal-card" style="width:min(520px,100%)">' +
       '<h3>⚠️ الصورة مستخدمة</h3>' +
       '<p style="color:var(--muted);line-height:1.9;margin:0 0 14px">' +
-        '«<b>' + esc(name) + '</b>» مستخدمة في <b>' + used.length + '</b> صنف:<br>' +
+        '«<b>' + esc(name) + '</b>» ' + usedWhere(used) + ':<br>' +
         '<span style="display:block;max-height:120px;overflow:auto;font-size:13px">' + esc(list) + '</span>' +
       '</p>' +
       '<div style="display:flex;flex-direction:column;gap:8px">' +
@@ -2060,7 +2162,7 @@
           (fallback ? ' <small>(' + esc(fallback.split('/').pop()) + ')</small>' : '') +
         '</button>' +
         '<button class="btn danger ghost" data-act="strip" style="justify-content:flex-start">' +
-          '🗑️ احذفها والأصناف تفضل من غير صورة' +
+          '🗑️ احذفها والأماكن دي تفضل من غير صورة' +
         '</button>' +
         '<button class="btn ghost" data-act="cancel" style="justify-content:flex-start">✖️ إلغاء</button>' +
       '</div>' +
@@ -2076,7 +2178,7 @@
       });
       close();
       deleteImagePaths([path]);
-      toast('🗑️ اتحذفت الصورة — ' + used.length + ' صنف بقى من غير صورة', 'ok');
+      toast('🗑️ اتحذفت الصورة — ' + usedWhere(used) + ' بقى من غير صورة', 'ok');
     };
     dlg.querySelector('[data-act="replace"]').onclick = function () {
       var repl = fallback;
@@ -2086,7 +2188,7 @@
       });
       close();
       deleteImagePaths([path]);
-      toast('🔄 اتحذفت الصورة — ' + used.length + ' صنف بقى بصورة بديلة', 'ok');
+      toast('🔄 اتحذفت الصورة — ' + usedWhere(used) + ' بقى بصورة بديلة', 'ok');
     };
   }
 
@@ -2100,7 +2202,11 @@
     if (used.length) {
       /* الصورة مستخدمة ⇒ نسأل: نحذفها من الصنف كمان ولا نلغي؟ */
       deletingPaths[path] = 1;
-      var list = used.slice(0, 6).map(function (u) { return '• ' + u.sec + ' — ' + (u.item.name || ''); }).join('\n');
+      var list = used.slice(0, 6).map(function (u) {
+        /* صورة قسم ⇒ «صورة قسم البيتزا» */
+        if (u.isSec) return '• 📁 صورة قسم «' + (u.secTitle || u.sec) + '»';
+        return '• ' + u.sec + ' — ' + (u.item.name || '');
+      }).join('\n');
       if (used.length > 6) list += '\n… و' + (used.length - 6) + ' تاني';
 
       /* ═══ نعرض dialog فيه 3 اختيارات ═══
@@ -2119,29 +2225,40 @@
     var paths = Object.keys(imgSelected).filter(function (p) { return imgSelected[p]; });
     if (!paths.length) return toast('❌ مفيش صور محددة', 'err');
 
-    /* نجمع كل الأصناف المتأثرة */
+    /* نجمع كل الأصناف والأقسام المتأثرة */
     var affected = {};
+    var affSecs = {};
     paths.forEach(function (p) {
       itemsUsingPath(p).forEach(function (u) {
-        affected[u.item.id || u.item.name] = u;
+        if (u.isSec) affSecs[u.secTitle || u.sec] = 1;
+        else affected[u.item.id || u.item.name] = u;
       });
     });
     var affN = Object.keys(affected).length;
+    var affSecN = Object.keys(affSecs).length;
 
     confirmBox(
       'حذف ' + paths.length + ' صورة',
       'هتحذف ' + paths.length + ' صورة.' +
       (affN ? '\n\n⚠️ ' + affN + ' صنف بيستخدمهم — هيفضل من غير صورة.' : '') +
+      (affSecN ? '\n⚠️ ' + affSecN + ' قسم بيستخدم صورة — هيبقى من غير صورة.' : '') +
       '\n\nمتأكد؟'
     )(function () {
       /* ═══ لو فيه أصناف بتستخدم الصور المحذوفة،
              بنستبدلها بأول صورة متاحة في نفس القسم (أحسن من إنها تفضل فاضية) ═══ */
-      var replaced = 0, stripped = 0;
+      var replaced = 0, stripped = 0, secReplaced = 0, secStripped = 0;
       paths.forEach(function (p) { deletingPaths[p] = 1; });
       paths.forEach(function (p) {
         var fallback = firstAvailableFallback(itemsUsingPath(p));
         itemsUsingPath(p).forEach(function (u) {
           if (u.item && u.item.img === p) {
+            /* صورة قسم ⇒ البديل لازم يكون صورة قسم تانية مش صورة صنف */
+            if (u.isSec) {
+              var secFb = firstAvailableSectionImg(p);
+              if (secFb) { u.item.img = secFb; secReplaced++; }
+              else { u.item.img = ''; secStripped++; }
+              return;
+            }
             if (fallback) { u.item.img = fallback; replaced++; }
             else { u.item.img = ''; stripped++; }
           }
@@ -2149,11 +2266,12 @@
       });
       paths.forEach(function (p) { delete deletingPaths[p]; });
       var r = deleteImagePaths(paths);
-      if (affN) {
-        toast('🗑️ اتحذفت ' + r.removed + ' صورة — ' + replaced + ' صنف اتبدّل صورته' +
-              (stripped ? '، ' + stripped + ' صنف بقى من غير صورة' : '') +
-              ' — وفّرنا ' + fmtKb(r.freedKb), 'ok');
-      }
+      var msg = '🗑️ اتحذفت ' + r.removed + ' صورة';
+      if (replaced) msg += ' — ' + replaced + ' صنف اتبدّل صورته';
+      if (stripped) msg += '، ' + stripped + ' صنف بقى من غير صورة';
+      if (secReplaced) msg += '، ' + secReplaced + ' قسم اتبدّل صورته';
+      if (secStripped) msg += '، ' + secStripped + ' قسم بقى من غير صورة';
+      if (affN || affSecN) toast(msg + ' — وفّرنا ' + fmtKb(r.freedKb), 'ok');
     });
   }
 
