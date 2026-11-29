@@ -111,11 +111,39 @@
     var d = JSON.parse(JSON.stringify(data || {}));
     var del = deleted || {};
 
+    /* ═══════════ أمان: لائحة المحذوفات ═══════════
+       لائحة المحذوفات (tombstones) محلية للمتصفح ده. لو المستخدم
+       حذف صورة في متصفح تاني ثم نشر من متصفح مختلف، اللائحة دي
+       مش بالضرورة تنطبق على المحتوى المنشور.
+
+       ⇒ القاعدة الذهبية: **ما نمحوش صورة لسه مستخدمة في أي صنف**.
+       أي مسار محذوف لكن لسه مرجوع من صنف ⇒ بنبقيه (والمستخدم
+       يقدر يحذفه بعد ما يشيل المرجع من الصنف).
+
+       ده يمنع «نشر» بيمسح صور الأصناف بالخطأ. */
+    var stillUsed = {};
+    (d.menu || []).forEach(function (sec) {
+      (sec.items || []).forEach(function (it) { if (it.img) stillUsed[it.img] = 1; });
+    });
+    if (d.catalog && typeof d.catalog === 'object') {
+      Object.keys(d.catalog).forEach(function (k) {
+        (d.catalog[k].items || []).forEach(function (it) { if (it.img) stillUsed[it.img] = 1; });
+      });
+    }
+    if (d.content && d.content.sections) {
+      d.content.sections.forEach(function (sx) { if (sx.img) stillUsed[sx.img] = 1; });
+    }
+    /* اللائحة الفعّالة = المحذوف اللي مش مستخدم في أي مكان */
+    var effDel = {};
+    Object.keys(del).forEach(function (p) {
+      if (p && !stillUsed[p]) effDel[p] = 1;
+    });
+
     if (d._images && d._images.length) {
       var byPath = {};
       d._images.forEach(function (im) {
         if (!im || !im.path) return;
-        if (del[im.path]) return;                 /* ═══ محذوفة — متنشرهاش ═══ */
+        if (effDel[im.path]) return;               /* ═══ محذوفة فعلاً — متنشرهاش ═══ */
         if (!byPath[im.path]) byPath[im.path] = im;
         else if (im.dataUrl && !byPath[im.path].dataUrl) byPath[im.path] = im;
       });
@@ -126,13 +154,13 @@
        (لو فضلت تشير لصورة محذوفة، الزائر هيشوف صورة مكسورة) */
     if (d.menu && d.menu.length) {
       d.menu.forEach(function (sec) {
-        (sec.items || []).forEach(function (it) { if (it.img && del[it.img]) it.img = ''; });
+        (sec.items || []).forEach(function (it) { if (it.img && effDel[it.img]) it.img = ''; });
       });
     }
     if (d.catalog && typeof d.catalog === 'object') {
       Object.keys(d.catalog).forEach(function (k) {
         var c = d.catalog[k];
-        (c.items || []).forEach(function (it) { if (it.img && del[it.img]) it.img = ''; });
+        (c.items || []).forEach(function (it) { if (it.img && effDel[it.img]) it.img = ''; });
       });
     }
 
@@ -151,7 +179,7 @@
       jobs.push(
         CH.idbKeys().then(function (keys) {
           return Promise.all(keys.map(function (k) {
-            if (del[k]) return null;              /* ═══ محذوفة — مترفعهاش ═══ */
+            if (effDel[k]) return null;            /* ═══ محذوفة — مترفعهاش ═══ */
             return CH.idbGet(k).then(function (du) {
               if (!du) return null;
               var m = /^data:image\/(\w+);base64,(.*)$/.exec(du);
@@ -209,8 +237,9 @@
       });
       /* ═══ حذف الصور المحذوفة من الـrepo فعلاً ═══
          (ده اللي بيفضّي مساحة GitHub — مجرد شيلها من الـmanifest مش كفاية) */
+      /* هنحذف من السيرفر فقط الصور المرفوعة اللي اتشالت من كل الأصناف فعلاً */
       var delPaths = Object.keys(deleted).filter(function (p) {
-        return p && p.indexOf('assets/upload/') === 0;
+        return p && p.indexOf('assets/upload/') === 0 && !stillUsed[p];
       });
       var delChain = Promise.resolve();
       var delDone = 0;
