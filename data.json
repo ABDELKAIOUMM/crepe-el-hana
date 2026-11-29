@@ -427,153 +427,134 @@
           "id": "syrian-سوري-بطاطس-فارم",
           "name": "سوري بطاطس فارم",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 30,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-بطاطس-فارم.webp",
+          "price": 30
         },
         {
           "id": "syrian-سوري-برجر-سادة",
           "name": "سوري برجر سادة",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 65,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-برجر-سادة.webp",
+          "price": 65
         },
         {
           "id": "syrian-سوري-برجر-بيض",
           "name": "سوري برجر بيض",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 80,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-برجر-بيض.webp",
+          "price": 80
         },
         {
           "id": "syrian-سوري-برجر-جبنة",
           "name": "سوري برجر جبنة",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 80,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-برجر-جبنة.webp",
+          "price": 80
         },
         {
           "id": "syrian-سوري-برجر-ميكس",
           "name": "سوري برجر ميكس",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 90,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-برجر-ميكس.webp",
+          "price": 90
         },
         {
           "id": "syrian-سوري-سوسيس-ميكسكانو",
           "name": "سوري سوسيس ميكسكانو",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 80,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-سوسيس-ميكسكانو.webp",
+          "price": 80
         },
         {
           "id": "syrian-سوري-هوت-دوج",
           "name": "سوري هوت دوج",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 80,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-هوت-دوج.webp",
+          "price": 80
         },
         {
           "id": "syrian-سوري-كفتة-جريل",
           "name": "سوري كفتة جريل",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 80,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-كفتة-جريل.webp",
+          "price": 80
         },
         {
           "id": "syrian-سوري-تونة",
           "name": "سوري تونة",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 80,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-تونة.webp",
+          "price": 80
         },
         {
           "id": "syrian-سوري-فراخ-بانيه",
           "name": "سوري فراخ بانيه",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 80,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-فراخ-بانيه.webp",
+          "price": 80
         },
         {
           "id": "syrian-سوري-فراخ-الأجريك",
           "name": "سوري فراخ الأجريك",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 90,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-فراخ-الأجريك.webp",
+          "price": 90
         },
         {
           "id": "syrian-سوري-فراخ-شيش-طاووق",
           "name": "سوري فراخ شيش طاووق",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 90,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-فراخ-شيش-طاووق.webp",
+          "price": 90
         },
         {
           "id": "syrian-سوري-سوبر-كرانشي",
           "name": "سوري سوبر كرانشي",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 90,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-سوبر-كرانشي.webp",
+          "price": 90
         },
         {
           "id": "syrian-سوري-كرسبى",
           "name": "سوري كرسبى",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 90,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-كرسبى.webp",
+          "price": 90
         },
         {
           "id": "syrian-سوري-زنجر",
           "name": "سوري زنجر",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 90,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-زنجر.webp",
+          "price": 90
         },
         {
           "id": "syrian-سوري-تشيكن-إسبشال-موتزاريلا",
           "name": "سوري تشيكن إسبشال موتزاريلا",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 100,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-تشيكن-إسبشال-موتزاريلا.webp",
+          "price": 100
         },
         {
           "id": "syrian-سوري-كوردن-بلو",
           "name": "سوري كوردن بلو",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 100,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-كوردن-بلو.webp",
+          "price": 100
         },
         {
           "id": "syrian-سوري-فاهيتا-فراخ",
           "name": "سوري فاهيتا فراخ",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 95,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-فاهيتا-فراخ.webp",
+          "price": 95
         },
         {
           "id": "syrian-سوري-شاورما-فراخ",
           "name": "سوري شاورما فراخ",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
-          "img": "",
-          "price": 90,
-          "__noImg": 1
+          "img": "assets/webp/real-سوري-شاورما-فراخ.webp",
+          "price": 90
         }
       ]
     },

@@ -86,7 +86,7 @@
             id: it.id || (key + '-' + it.name),
             name: it.name,
             price: price == null ? 0 : price,
-            img: it.img || '',
+            img: it.img || (cat[key].items[idx] && cat[key].items[idx].img) || '',
             tag: 'مميز',
             desc: it.desc || '',
             menuKey: key
@@ -99,7 +99,12 @@
         var ci = cat[key].items[idx];
         if (it.name) ci.name = it.name;
         if (it.desc !== undefined && it.desc !== null) ci.desc = it.desc;
-        if (it.img !== undefined && it.img !== null) ci.img = it.img;
+        /* الصورة: لو الـmenu عنده صورة ⇒ تنطبق.
+           ⚠️ لو الـmenu فاضي (img='') مش بنمسح صورة الـcatalog.
+           كان ده بيمسح صور أصناف كاملة لو الـmenu اتنشر ناقص. */
+        if (it.img !== undefined && it.img !== null && it.img !== '') {
+          ci.img = it.img;
+        }
         if (price !== null && price !== undefined) ci.price = price;
         ci.menuKey = key;
       });
@@ -127,6 +132,22 @@
   }
 
   function saveData(silent) {
+    /* ═══ تنظيف شامل للعلامة __noImg ═══
+       ⚠️ العلامة دي كانت بتتخزّن في localStorage ⇒ مرة واحدة تتمسح
+       صورة بالغلط، تفضل ممسوحة للأبد (ومش بترجع حتى لو data.json اتصلّح).
+       بنشيلها من كل مكان: menu + catalog. */
+    try {
+      (data.menu || []).forEach(function (sec) {
+        (sec.items || []).forEach(function (it) {
+          if (it.__noImg) delete it.__noImg;
+        });
+      });
+      Object.keys(data.catalog || {}).forEach(function (k) {
+        ((data.catalog[k] || {}).items || []).forEach(function (it) {
+          if (it.__noImg) delete it.__noImg;
+        });
+      });
+    } catch (e) { /* تجاهل */ }
     /* نزامن catalog مع menu الأول (عشان الملف المنشور متسق) */
     try { syncCatalogFromMenu(); } catch (e) { /* تجاهل */ }
     /* ═══ رقم المراجعة (rev) ═══
@@ -334,6 +355,37 @@
     return map[key] || 'assets/webp/real-بيتزا-مارجريتا.webp';
   }
 
+  /* ═══ صورة أمان من الثوابت المولّدة (site.js defaults) ═══
+     site.js فيه __menu_default و __catalog_default دول مولّدين من data.json
+     وقت البناء ⇒ هما مرجع صور سليم حتى لو data.json اتنشر ناقص. */
+  function safeImgFor(item, catKey, idx) {
+    try {
+      var m = (typeof __menu_default !== 'undefined') ? __menu_default : null;
+      var hit = null;
+      (m || []).forEach(function (sec) {
+        if (sec.key !== catKey) return;
+        (sec.items || []).forEach(function (it) {
+          if (!hit && it.img && ((item && item.id && it.id === item.id) || (item && item.name && it.name === item.name))) hit = it.img;
+        });
+      });
+      if (!hit && idx !== undefined && idx !== null) {
+        var sec2 = (m || []).filter(function (x) { return x.key === catKey; })[0];
+        if (sec2 && sec2.items && sec2.items[idx] && sec2.items[idx].img) hit = sec2.items[idx].img;
+      }
+      if (!hit) {
+        var c = (typeof __catalog_default !== 'undefined') ? __catalog_default : null;
+        var csec = c && c[catKey];
+        if (csec && csec.items) {
+          var ci = (item && item.id) ? csec.items.filter(function (x) { return x.id === item.id; })[0]
+                  : (item && item.name) ? csec.items.filter(function (x) { return x.name === item.name; })[0] : null;
+          if (ci && ci.img) hit = ci.img;
+          else if (idx !== undefined && csec.items[idx] && csec.items[idx].img) hit = csec.items[idx].img;
+        }
+      }
+      return hit || null;
+    } catch (e) { return null; }
+  }
+
   function itemFallbackImg(catKey, idx) {
     /* 1) data.json المنشور — المصدر الأصح على الإطلاق
           (بس لو المسار ده مش صورة مرفوعة — لأن المرفوعة لازم تفضل زي ما هي) */
@@ -357,7 +409,53 @@
         && !isUserUploadPath(m.items[idx].img)) {
       return m.items[idx].img;
     }
-    /* 4) الصورة الافتراضية للقسم */
+    /* 4) ═══ صورة خاصة بالصنف من الـmanifest ═══
+       ⚠️ قبل كنا بنرجّع صورة القسم (section-*.webp) — وهي صورة أفقية
+       16:9 للقسم كله، مش صورة المنتج! ⇒ كارت المنتج كان بيعرض
+       صورة القسم (أو ريموت بالنص) — نفس المشكلة اللي بتشوفها.
+       دلوقتي: بندوّر على صورة الصنف المسمّاة باسمه (real-<قسم>-<صنف>.webp). */
+    var wanted = null;
+    var itemName = null;
+    var mm = data && data.menu ? data.menu.filter(function (x) { return x.key === catKey; })[0] : null;
+    if (mm && mm.items && mm.items[idx]) itemName = mm.items[idx].name;
+
+    /* تطبيع الأسماء: المسار فيه شرطات، والاسم فيه مسافات.
+       real-سوري-برجر-بيض.webp  ⇄  سوري برجر بيض */
+    function norm(x) {
+      return String(x || '').replace(/\.(webp|png|jpe?g)$/i, '')
+        .replace(/-\d+$/, '')       /* شيل رقم الحجم 400/600/800 */
+        .replace(/^(real-)?/, '')
+        .replace(/[\s_\u0640]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    }
+    /* نعمل فهرس: اسم مُطبّع → مسار الصورة (النسخة الأصلية مش الحجم) */
+    var idxByName = {};
+    images.forEach(function (im) {
+      if (!im || !im.path) return;
+      var pth = im.path;
+      if (!/\.webp$/i.test(pth)) return;
+      if (/-\d{2,4}\.webp$/i.test(pth)) return;   /* -400/-600/-800 */
+      if (pth.indexOf('section-') >= 0) return;      /* صورة القسم مش صورة المنتج */
+      var k = norm(pth.replace(/^assets\/webp\//, ''));
+      if (k && !idxByName[k]) idxByName[k] = pth;
+    });
+
+    if (itemName) {
+      wanted = idxByName[norm(itemName)] || null;
+      /* لو مش موجود بالاسم ⇒ أي صورة real- من نفس القسم */
+      if (!wanted) {
+        var secNorm = norm((mm && (mm.title || mm.key)) || catKey);
+        var cand = [];
+        for (var kk in idxByName) {
+          if (kk.indexOf(secNorm) === 0) cand.push(idxByName[kk]);
+        }
+        if (cand.length) wanted = cand[idx % cand.length];
+      }
+    }
+    if (wanted) return wanted;
+
+    /* 5) آخر حل: صورة القسم (أفضل من مفيش صورة) */
     return sectionFallbackImg(catKey);
   }
 
@@ -413,6 +511,12 @@
       (sec.items || []).forEach(function (it, i) {
         if (isUserUploadPath(it.img)) return;   /* صورة مرفوعة ⇒ ما نلمسهاش */
         var bad = !it.img || DEAD_PATTERNS.test(it.img);
+        /* لو الصنف بلا صورة ⇒ نجيبها من الثوابت المولّدة (data.json وقت البناء)
+           أو من الـmanifest المنشور. ده بيشفي لو الـmenu اتنشر ناقص. */
+        if (!it.img) {
+          var alt = safeImgFor(it, sec.key, i);
+          if (alt) { it.img = alt; it.__noImg = 0; delete it.__noImg; fixed++; bad = false; }
+        }
         if (!bad && images.length) {
           var known = images.some(function (im) { return im.path === it.img; })
             || !!(publishedBase && publishedBase._images
@@ -521,9 +625,11 @@
           for (var k in si) {
             if (Object.prototype.hasOwnProperty.call(si, k)) bi[k] = si[k];
           }
-          // حذف الصورة (img فارغ) → تفضل بدون صورة، مش ترجع الأصلية
-          if (si.img === '' || si.img === null) { bi.img = ''; bi.__noImg = 1; }
-          else { delete bi.__noImg; }
+          /* ═══ حذف الصورة (img فارغ) → تفضل بدون صورة ═══
+             ⚠️ العلامة __noImg مش بتتخزّن (كانت بتتمسح صورة للأبد).
+             واحنا بنشيلها نهائياً من كل نسخة. */
+          if (si.img === '' || si.img === null) { bi.img = ''; }
+          delete bi.__noImg;
           if (!bi.id) bi.id = si.id;
         });
         // أصناف زادها المستخدم
