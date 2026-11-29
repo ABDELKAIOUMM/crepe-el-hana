@@ -301,6 +301,16 @@
         }
       });
     }
+    /* ═══ صورة خلفية الرئيسية (content.hero.img) ═══
+       لو المسار-dead ⇒ نرجّع للمنشور أو للافتراضي.
+       (كانت مثبّتة في CSS ⇒ لو اتمسحت من اللوحة كانت هت-transfer 404) */
+    if (content && content.hero) {
+      var hPub = (base && base.content && base.content.hero && base.content.hero.img) || '';
+      if (!content.hero.img || isDead(content.hero.img)) {
+        content.hero.img = hPub || 'assets/webp/hero-pizza.webp';
+        fixed++;
+      }
+    }
     /* ═══ مساعد: نجيب قائمة قسم من الـmenu — الـmenu ممكن يكون:
            - مصفوفة أقسام: [{key:'pizza', items:[...]}, ...]
            - كائن بالأقسام: {pizza:{items:[...]}} */
@@ -433,6 +443,54 @@
     if (heroBtn) heroBtn.textContent = h.cta || heroBtn.textContent;
     var navBtn = document.querySelector('.nav .button.primary');
     if (navBtn) navBtn.textContent = h.cta2 || navBtn.textContent;
+
+    /* ── 🖼️ صورة خلفية الهيرو (صورة الخلفية) ──
+       كانت مثبّتة في style.css ⇒ مستحيل تغييرها من اللوحة.
+       دلوقتي: بنقراها من content.hero.img ونحطّها في CSS variable. */
+    if (h.img) {
+      try {
+        var heroUrl = (typeof imageSrc === 'function') ? imageSrc(h.img) : h.img;
+        /* لو الصورة مرفوعة (dataUrl) ⇒ مش هنقدر نحطّها في CSS var
+           (CSS var بـ dataUrl ممكن ما يشتغلش) ⇒ بنستخدم overlay بدلها */
+        if (/^data:image\//.test(heroUrl)) {
+          var heroEl = document.querySelector('.home-hero');
+          if (heroEl && !heroEl.querySelector('.hero-img-overlay')) {
+            var ov = document.createElement('div');
+            ov.className = 'hero-img-overlay';
+            ov.setAttribute('data-imgpath', h.img);
+            ov.style.backgroundImage = 'url("' + heroUrl + '")';
+            heroEl.appendChild(ov);
+          }
+        } else {
+          var sheet = document.getElementById('heroImgVar');
+          if (!sheet) {
+            sheet = document.createElement('style');
+            sheet.id = 'heroImgVar';
+            document.head.appendChild(sheet);
+          }
+          /* نفضّل نسخ الأحجام لو موجودة (أخف وأسرع) */
+          var man = window.__IMAGES_MANIFEST || [];
+          var known = {};
+          man.forEach(function (im) { if (im && im.path) known[im.path] = 1; });
+          /* ═══ خلفية الهيرو: بنستخدم x (كثافة) زي ما كان في CSS ═══
+             image-set بأوصاف x = 1x/2x/3x — ده اللي شغال في background-image.
+             (أوصاف w محتاجة sizes وده مش مدعوم في background-image) */
+          var variants = [];
+          [400, 800, 1200].forEach(function (w) {
+            var v = h.img.replace(/\.webp$/, '-' + w + '.webp');
+            if (v !== h.img && known[v]) variants.push({ p: v, x: w / 800 });
+          });
+          var set = variants.length
+            ? 'image-set(' + variants.map(function (v) {
+                return 'url("' + v.p + '") ' + (Math.round(v.x * 100) / 100) + 'x';
+              }).join(', ') + ', url("' + h.img + '") ' +
+              (variants.length + 1) + 'x)'
+            : 'url("' + heroUrl + '")';
+          sheet.textContent = ':root{--hero-img:' + set + ' !important;--hero-img-m:' + set + ' !important}';
+          sheet.textContent = ':root{--hero-img:' + val + ' !important;--hero-img-m:' + val + ' !important}';
+        }
+      } catch (e) { /* تجاهل */ }
+    }
 
     /* ── أقسام الرئيسية ── */
     var st = document.querySelector('.section-title h2');
