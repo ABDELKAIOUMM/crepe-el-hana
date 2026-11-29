@@ -107,9 +107,42 @@
     data.catalog = cat;
   }
 
+  /* بصمة المحتوى — بتتغير لما أي صورة/اسم/سعر يتغير */
+  function fingerprint(d) {
+    try {
+      var s = JSON.stringify({
+        m: (d.menu || []).map(function (sec) {
+          return [sec.key, (sec.items || []).map(function (it) {
+            return [it.id || it.name, it.name, it.img, it.price, it.sizes];
+          })];
+        }),
+        c: d.content && d.content.sections ? d.content.sections.map(function (x) {
+          return [x.key, x.title, x.img];
+        }) : []
+      });
+      var h = 5381;
+      for (var i = 0; i < s.length; i++) { h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; }
+      return h + ':' + s.length;
+    } catch (e) { return 'err'; }
+  }
+
   function saveData(silent) {
     /* نزامن catalog مع menu الأول (عشان الملف المنشور متسق) */
     try { syncCatalogFromMenu(); } catch (e) { /* تجاهل */ }
+    /* ═══ رقم المراجعة (rev) ═══
+       الموقع بيقارن الـrev المنشور بالمحفوظ في localStorage ⇒ لو مختلف،
+       النسخة المحلية قديمة و site's عنده purge ويحمّل الأحدث.
+       ده يمنع ظهور صور/أسعار قديمة للزائر.
+
+       مهم: بنحسب البصمة من المحتوى نفسه، وبنزيد الـrev بس لو
+       المحتوى اتغيّر فعلاً (مش في كل حفظ). */
+    try {
+      var fp = fingerprint(data);
+      if (data.__fp !== fp) {
+        data.__fp = fp;
+        data.rev = (parseInt(data.rev, 10) || 0) + 1;
+      }
+    } catch (e) { /* تجاهل */ }
     /* ═══ تنظيف manifest من التكرار ═══
        نفس المسار ممكن يتكرر بعد كل نشر (المحرر بيزوّد المدخل).
        التكرار بيكبّر الملف وبيصعّب الفحص. */
@@ -460,6 +493,16 @@
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { saved = null; }
     if (!saved) return base;
+
+    /* ═══ رقم المراجعة (rev) لازم يكون تصاعدي ═══
+       الـrev بينتشر في data.json، والزائر بيقارنه بالنسخة المحفوظة عنده.
+       فلو الـrev نزل (من 3 لـ 2 مثلاً) ⇒ الزائر هيمسح نسخته ويحمّل-published
+       ⇒ تعديلات المستخدم المحلية بتضيع! فبناخد الأكبر. */
+    try {
+      var baseRev = parseInt(base.rev, 10) || 0;
+      var savedRev = parseInt(saved.rev, 10) || 0;
+      if (savedRev > baseRev) base.rev = savedRev;
+    } catch (e) { /* تجاهل */ }
 
     var out = JSON.parse(JSON.stringify(base));
 
