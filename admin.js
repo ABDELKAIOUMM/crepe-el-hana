@@ -791,7 +791,9 @@
           '<div class="sec-thumb-row">' +
             '<img data-imgpath="' + esc(s.img || '') + '" src="" alt="">' +
             '<input class="inp sm" data-f="img" value="' + esc(s.img) + '">' +
-            '<button class="btn ghost sm" data-pick="' + i + '">🖼️</button>' +
+            '<button class="btn ghost sm" data-pick="' + i + '" title="اختار صورة من معرض الصور">🖼️</button>' +
+            '<button class="btn ghost sm sec-imgup" data-secimgup="' + i + '" title="ارفع صورة من جهازك">📤</button>' +
+            '<button class="btn danger ghost sm sec-imgclear" data-secimgclear="' + i + '" title="شيل صورة القسم">🗑️</button>' +
           '</div>' +
           '<div class="ce-2">' +
             '<label class="fld"><span>رقم القسم</span><input class="inp sm" data-f="num" value="' + esc(s.num) + '"></label>' +
@@ -833,6 +835,27 @@
           data.content.sections[i].img = path;
           markDirty(); renderSections();
         });
+      };
+      /* ═══ رفع صورة القسم من الجهاز 📤 ═══
+         (كان ناقص — المستخدم يقدر يختار من المعرض بس مش يرفع) */
+      var up = card.querySelector('[data-secimgup]');
+      if (up) up.onclick = function () {
+        pickImageFile(function (rec) {
+          images.push(rec);
+          data._images = images.slice();
+          data.content.sections[i].img = rec.path;
+          markDirty();
+          toast('✅ اتحدّثت صورة القسم «' + (data.content.sections[i].title || '') + '»', 'ok');
+          renderSections();
+        });
+      };
+      /* ═══ شيل صورة القسم ═══ */
+      var clr = card.querySelector('[data-secimgclear]');
+      if (clr) clr.onclick = function () {
+        data.content.sections[i].img = '';
+        markDirty();
+        toast('🗑️ شِلنا صورة القسم', 'ok');
+        renderSections();
       };
     });
   }
@@ -1082,6 +1105,9 @@
     (data.content && data.content.sections || []).forEach(function (sec) {
       if (sec.img === path || baseImgPath(sec.img) === base) n++;
     });
+    /* خلفية الرئيسية (hero) — كانت مثبّتة في CSS ومحدش كان يعرفها */
+    var hero = data.content && data.content.hero;
+    if (hero && hero.img && (hero.img === path || baseImgPath(hero.img) === base)) n++;
     return n;
   }
 
@@ -1866,35 +1892,70 @@
       /* isSec: عشان نعرف دي صورة قسم (مش صورة صنف) ونعرضها صح */
       if (s.img === path || baseImgPath(s.img) === base) out.push({ sec: 'قسم ' + (s.title || s.key), item: s, isSec: true, secTitle: s.title || s.key });
     });
+    /* خلفية الرئيسية */
+    var hero = data.content && data.content.hero;
+    if (hero && hero.img && (hero.img === path || baseImgPath(hero.img) === base)) {
+      out.push({ sec: 'خلفية الرئيسية', item: hero, isHero: true, secTitle: 'خلفية الرئيسية' });
+    }
     return out;
   }
 
   /* وصفPlaces: «مستخدمة في ٣ أصناف» / «مستخدمة في قسم البيتزا» */
   function usedWhere(used) {
-    var items = 0, secs = [];
-    (used || []).forEach(function (u) { if (u.isSec) secs.push(u.secTitle || u.sec); else items++; });
+    var items = 0, secs = [], hero = 0;
+    (used || []).forEach(function (u) {
+      if (u.isHero) hero++;
+      else if (u.isSec) secs.push(u.secTitle || u.sec);
+      else items++;
+    });
     var parts = [];
     if (items) parts.push('مستخدمة في <b>' + items + '</b> ' + (items === 1 ? 'صنف' : 'أصناف'));
     if (secs.length) parts.push('مستخدمة كـ<b>صورة قسم</b> (' + secs.join('، ') + ')');
+    if (hero) parts.push('مستخدمة كـ<b>خلفية الرئيسية</b>');
     return parts.join(' و');
   }
 
   /* وصف الاستخدام: «مستخدمة في ٣ أصناف» أو «مستخدمة في قسم البيتزا» */
   function usedLabel(path) {
-    var items = 0, secs = 0, secNames = [];
+    var u = whereUsed(path);
+    if (!u.items && !u.secs && !u.hero) return 'غير مستخدمة';
+    var parts = [];
+    if (u.items) parts.push(u.items + (u.items === 1 ? ' صنف' : ' أصناف'));
+    if (u.secs) parts.push('قسم ' + u.secNames.join('، '));
+    if (u.hero) parts.push('خلفية الرئيسية');
+    return 'مستخدمة في ' + parts.join(' + ');
+  }
+
+  /* ═══ كل الأماكن اللي صورة معيّنة بتظهر فيها في الموقع ═══
+     (بيتحكّم فيها كله من تبويب «الصور») */
+  function whereUsed(path) {
     var base = baseImgPath(path);
+    var isSame = function (p) { return p === path || baseImgPath(p) === base; };
+    var out = { items: 0, secs: 0, secNames: [], hero: false, itemNames: [] };
     (data.menu || []).forEach(function (m) {
       (m.items || []).forEach(function (it) {
-        if (it.img === path || baseImgPath(it.img) === base) items++;
+        if (isSame(it.img)) { out.items++; if (out.itemNames.length < 6) out.itemNames.push(it.name || ''); }
       });
     });
     (data.content && data.content.sections || []).forEach(function (sec) {
-      if (sec.img === path || baseImgPath(sec.img) === base) { secs++; secNames.push(sec.title || sec.key); }
+      if (isSame(sec.img)) { out.secs++; out.secNames.push(sec.title || sec.key); }
     });
-    var parts = [];
-    if (items) parts.push(items + (items === 1 ? ' صنف' : ' أصناف'));
-    if (secs) parts.push('قسم ' + secNames.join('، '));
-    return 'مستخدمة في ' + parts.join(' + ');
+    var hero = data.content && data.content.hero;
+    if (hero && isSame(hero.img)) out.hero = true;
+    return out;
+  }
+
+  /* ═══ شارات «فين الصورة دي ظاهرة» على الكارت ═══
+     عشان تبويب «الصور» يبقى تحكّم كامل في كل صور الموقع. */
+  function whereChips(path) {
+    var u = whereUsed(path);
+    var chips = [];
+    if (u.hero) chips.push('<span class="img-chip chip-hero" title="خلفية الصفحة الرئيسية">🖼️ خلفية الرئيسية</span>');
+    if (u.secs) chips.push('<span class="img-chip chip-sec" title="بطاقات الأقسام">📁 ' + u.secNames.join('، ') + '</span>');
+    if (u.items) chips.push('<span class="img-chip chip-item" title="' + esc(u.itemNames.slice(0, 3).join('، ')) + '">🍽️ ' + u.items + ' صنف</span>');
+    if ((path || '').indexOf('assets/upload/') === 0) chips.push('<span class="img-chip chip-up" title="مرفوعة من الجهاز">📤 مرفوعة</span>');
+    if (!chips.length) return '';
+    return '<span class="img-chips">' + chips.join('') + '</span>';
   }
 
   /* حجم الصورة بالكيلوبايت (من dataUrl أو من الـmanifest) */
@@ -1966,6 +2027,15 @@
     return '';
   }
 
+  /* بديل لخلفية الرئيسية: صورة خلفية تانية موجودة */
+  function firstAvailableHeroImg(exclude) {
+    var cand = images.filter(function (im) {
+      return im.path && im.path.indexOf('hero-') >= 0 && im.path !== exclude
+        && !deletingPaths[im.path] && !/-\d{2,4}\.webp$/i.test(im.path);
+    });
+    return cand.length ? cand[0].path : '';
+  }
+
   /* بديل لصورة القسم: صورة قسم تانية موجودة (مش صورة صنف) */
   function firstAvailableSectionImg(exclude) {
     var secs = (data.content && data.content.sections) || [];
@@ -2029,6 +2099,21 @@
     return { removed: removed, freedKb: freedKb };
   }
 
+  /* ═══ فلتر معرض الصور: كل صور الموقع + المكان ═══
+     ('all' = كل حاجة | 'item' | 'sec' | 'hero' | 'upload' | 'unused') */
+  var imgFilterVal = '';
+
+  function imageMatchesFilter(im) {
+    if (!imgFilterVal) return true;
+    var u = whereUsed(im.path);
+    if (imgFilterVal === 'item') return u.items > 0;
+    if (imgFilterVal === 'sec') return u.secs > 0;
+    if (imgFilterVal === 'hero') return u.hero;
+    if (imgFilterVal === 'upload') return (im.path || '').indexOf('assets/upload/') === 0;
+    if (imgFilterVal === 'unused') return !u.items && !u.secs && !u.hero;
+    return true;
+  }
+
   function renderImages() {
     var g = $('#imgsGallery');
     if (!images.length) {
@@ -2036,7 +2121,16 @@
       updateImgStats();
       return;
     }
-    g.innerHTML = images.map(function (im, i) {
+    /* الفهرس لازم يفضل مستقيم مع الفلتر (عشان data-i يظبط) */
+    var shown = [];
+    images.forEach(function (im, i) { if (imageMatchesFilter(im)) shown.push({ im: im, i: i }); });
+    if (!shown.length) {
+      g.innerHTML = '<div class="it-empty">مفيش صور بالفلتر ده</div>';
+      updateImgStats();
+      return;
+    }
+    g.innerHTML = shown.map(function (o) {
+      var im = o.im, i = o.i;
       var used = countItemsUsing(im.path);
       var sel = !!imgSelected[im.path];
       var kb = imageKb(im);
@@ -2049,6 +2143,7 @@
         '<small class="path">' + esc(im.path) + '</small>' +
         (used ? ('<small class="img-used">' + usedLabel(im.path) + '</small>')
               : '<small class="img-unused">غير مستخدمة</small>') +
+        whereChips(im.path) +
         '</div>' +
       '</div>';
     }).join('');
@@ -2252,6 +2347,13 @@
         var fallback = firstAvailableFallback(itemsUsingPath(p));
         itemsUsingPath(p).forEach(function (u) {
           if (u.item && u.item.img === p) {
+            /* خلفية الرئيسية ⇒ البديل لازم يكون صورة خلفية تانية */
+            if (u.isHero) {
+              var heroFb = firstAvailableHeroImg(p);
+              if (heroFb) { u.item.img = heroFb; secReplaced++; }
+              else { u.item.img = ''; secStripped++; }
+              return;
+            }
             /* صورة قسم ⇒ البديل لازم يكون صورة قسم تانية مش صورة صنف */
             if (u.isSec) {
               var secFb = firstAvailableSectionImg(p);
@@ -2316,6 +2418,26 @@
     imgSelected = {};
     renderImages();
   };
+
+  /* ═══ فلتر «أين تُستخدم» — عشان تبويب «الصور» يتحكّم في كل صور الموقع ═══ */
+  var _imgFilter = $('#imgFilter');
+  if (_imgFilter) _imgFilter.onchange = function () {
+    imgFilterVal = this.value || '';
+    imgSelected = {};
+    renderImages();
+    updateImgStats();
+    var labels = {
+      '': '📍 كل صور الموقع', item: '🍽️ صور الأصناف', sec: '📁 صور الأقسام',
+      hero: '🖼️ خلفية الرئيسية', upload: '📤 المرفوعة من الجهاز', unused: '🗑️ غير المستخدمة'
+    };
+    toast((labels[imgFilterVal] || 'الصور') + ' — ' + shownCount(), 'ok');
+  };
+
+  function shownCount() {
+    var n = 0;
+    images.forEach(function (im) { if (imageMatchesFilter(im)) n++; });
+    return n + ' صورة';
+  }
 
   var _selUnused = $('#imgSelUnused');
   if (_selUnused) _selUnused.onclick = function () {
@@ -2492,7 +2614,38 @@
   }
 
   function renderContent() {
-    $('#contentEditor').innerHTML = TEXT_MAP.map(function (g) {
+    /* ═══ 🖼️ صورة خلفية الرئيسية (Hero) ═══
+       كانت مثبّتة في style.css ⇒ مستحيل تغييرها.
+       دلوقتي: بتتحكّم فيها من هنا (اختيار من المعرض أو رفع من الجهاز). */
+    var heroBox = '';
+    try {
+      var h = (data.content && data.content.hero) || {};
+      /* لو مفيش صورة خلفية متسجّلة ⇒ نستخدم الافتراضية
+         (كانت مثبّتة في CSS فالموقع بيشتغل برضه) */
+      var hImg = h.img || 'assets/webp/hero-pizza.webp';
+      if (h.img !== hImg) { data.content.hero = h; h.img = hImg; }
+      var hSrc = hImg ? imgSrc(hImg) : '';
+      heroBox =
+        '<div class="ce-group"><h4>🖼️ صورة خلفية الرئيسية (Hero)</h4>' +
+          '<div class="hero-img-box">' +
+            '<div class="hero-img-prev" id="heroImgPrev"' +
+              (hSrc ? ' style="background-image:url(\'' + hSrc.replace(/'/g, "\\'") + '\')"' : '') + '>' +
+              (hSrc ? '' : '<span>مفيش صورة</span>') +
+            '</div>' +
+            '<div class="hero-img-acts">' +
+              '<input class="inp sm" id="heroImgPath" value="' + esc(hImg) + '" placeholder="assets/webp/hero-pizza.webp">' +
+              '<button class="btn ghost sm" id="heroImgPick" title="اختار صورة من معرض الصور">🖼️ اختر</button>' +
+              '<button class="btn ghost sm" id="heroImgUp" title="ارفع صورة من جهازك">📤 ارفع</button>' +
+              '<button class="btn danger ghost sm" id="heroImgClear" title="شيل صورة الخلفية">🗑️</button>' +
+            '</div>' +
+            '<small style="color:var(--muted);display:block;margin-top:8px;line-height:1.8">' +
+              'دي الصورة الكبيرة اللي في أول الصفحة الرئيسية (خلف عنوان «عايز تاكل إيه»). ' +
+              'تقدر ترفع صورة 1600×900 أو أكبر — بنقصّها أوتوماتيك.</small>' +
+          '</div>' +
+        '</div>';
+    } catch (e) { heroBox = ''; }
+
+    $('#contentEditor').innerHTML = heroBox + TEXT_MAP.map(function (g) {
       return '<div class="ce-group"><h4>📝 ' + esc(g.grp) + '</h4>' +
         g.fields.map(function (f) {
           var v = getPath(data, f.path);
@@ -2506,6 +2659,44 @@
     $('#contentEditor').querySelectorAll('[data-p]').forEach(function (el) {
       el.oninput = function () { setPath(data, el.dataset.p, el.value); markDirty(); };
     });
+
+    /* ═══ أحداث صورة الخلفية ═══ */
+    var hPathIn = $('#heroImgPath');
+    var hPrev = $('#heroImgPrev');
+    function setHeroImg(path) {
+      data.content.hero = data.content.hero || {};
+      data.content.hero.img = path;
+      if (hPathIn) hPathIn.value = path;
+      if (hPrev) {
+        if (path) {
+          hPrev.style.backgroundImage = 'url(\'' + imgSrc(path).replace(/'/g, "\\'") + '\')';
+          hPrev.innerHTML = '';
+        } else {
+          hPrev.style.backgroundImage = '';
+          hPrev.innerHTML = '<span>مفيش صورة</span>';
+        }
+      }
+      markDirty();
+    }
+    if (hPathIn) hPathIn.oninput = function () { setHeroImg(this.value); };
+    var hPick = $('#heroImgPick');
+    if (hPick) hPick.onclick = function () {
+      openPicker(function (path) { setHeroImg(path); toast('✅ اتحدّثت خلفية الرئيسية', 'ok'); });
+    };
+    var hUp = $('#heroImgUp');
+    if (hUp) hUp.onclick = function () {
+      pickImageFile(function (rec) {
+        images.push(rec);
+        data._images = images.slice();
+        setHeroImg(rec.path);
+        toast('✅ اتحدّثت خلفية الرئيسية', 'ok');
+      });
+    };
+    var hClr = $('#heroImgClear');
+    if (hClr) hClr.onclick = function () {
+      setHeroImg('');
+      toast('🗑️ شِلنا خلفية الرئيسية', 'ok');
+    };
   }
 
   /* ═══════════ 11) بيانات المطعم ═══════════ */

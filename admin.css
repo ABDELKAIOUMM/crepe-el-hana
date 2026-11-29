@@ -135,6 +135,25 @@ textarea.inp{min-height:78px;resize:vertical;line-height:1.6}
   display:flex;align-items:center;gap:7px;
 }
 .ce-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* ═══ صندوق صورة خلفية الرئيسية ═══ */
+.hero-img-box{display:grid;grid-template-columns:minmax(180px,300px) 1fr;gap:14px;align-items:start}
+@media(max-width:640px){.hero-img-box{grid-template-columns:1fr}}
+.hero-img-prev{height:120px;border-radius:16px;border:1px solid var(--line);background:var(--panel) center/cover no-repeat;
+  display:grid;place-items:center;color:var(--muted);font-size:13px;overflow:hidden}
+.hero-img-acts{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center}
+@media(max-width:640px){.hero-img-acts{grid-template-columns:1fr auto auto auto}}
+/* ═══ شارات مكان الاستخدام على كارت الصورة ═══ */
+.img-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.img-chip{font-size:10px;padding:3px 7px;border-radius:999px;line-height:1.4;font-weight:600;
+  border:1px solid transparent;white-space:nowrap}
+.chip-hero{background:#e9473622;border-color:#e9473655;color:#f0836f}
+.chip-sec{background:#efa4491f;border-color:#efa44955;color:#f0b96a}
+.chip-item{background:#25d3661a;border-color:#25d36644;color:#5fd894}
+.chip-up{background:#ffffff12;border-color:#ffffff28;color:#b9afa5}
+/* صف صورة القسم: زر رفع + زر شيل */
+.sec-thumb-row{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:8px;align-items:center}
+@media(max-width:640px){.sec-thumb-row{grid-template-columns:auto 1fr auto auto auto;font-size:11px}}
+.sec-imgup,.sec-imgclear{padding:8px 10px;font-size:13px}
 @media(max-width:640px){.ce-2{grid-template-columns:1fr}}
 
 /* ═══════ كارت قسم ═══════ */

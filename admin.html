@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>لوحة تحكم — كريب الهنا</title>
-<link rel="stylesheet" href="admin.css?v=20261127b">
+<link rel="stylesheet" href="admin.css?v=20261127c">
 </head>
 <body>
 
@@ -130,6 +130,14 @@
           <label class="chk"><input type="checkbox" id="imgSelMode"><span>وضع التحديد المتعدد</span></label>
         </div>
         <div class="img-toolbar-acts">
+          <select class="inp sm" id="imgFilter" title="صور الموقع كلها — فلتر حسب مكان الاستخدام" style="max-width:230px">
+            <option value="">📍 كل صور الموقع</option>
+            <option value="item">🍽️ صور الأصناف</option>
+            <option value="sec">📁 صور الأقسام</option>
+            <option value="hero">🖼️ خلفية الرئيسية</option>
+            <option value="upload">📤 المرفوعة من الجهاز</option>
+            <option value="unused">🗑️ غير المستخدمة</option>
+          </select>
           <button class="btn ghost sm" id="imgSelUnused" title="حدد كل الصور اللي مش مستخدمة في أي صنف">🎯 تحديد غير المستخدمة</button>
           <button class="btn ghost sm" id="imgSelAll">☑️ تحديد الكل</button>
           <button class="btn ghost sm" id="imgSelNone">✖️ إلغاء التحديد</button>
@@ -224,8 +232,8 @@
     </div>
   </div>
 </div>
-<script src="ch-core.js?v=20261127b"></script><script src="publish.js?v=20261127b"></script>
-<script src="admin.js?v=20261127b"></script>
+<script src="ch-core.js?v=20261127c"></script><script src="publish.js?v=20261127c"></script>
+<script src="admin.js?v=20261127c"></script>
 
 </body>
 </html>
