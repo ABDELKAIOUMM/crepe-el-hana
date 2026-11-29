@@ -145,9 +145,24 @@
         if (!im || !im.path) return;
         if (effDel[im.path]) return;               /* ═══ محذوفة فعلاً — متنشرهاش ═══ */
         if (!byPath[im.path]) byPath[im.path] = im;
-        else if (im.dataUrl && !byPath[im.path].dataUrl) byPath[im.path] = im;
       });
       d._images = Object.keys(byPath).map(function (k) { return byPath[k]; });
+
+      /* ══════════════════════════════════════════════════════════
+         🗜️ شيل الـdataUrl (base64) من الـmanifest المنشور!
+         ──────────────────────────────────────────────────────────
+         الصور المرفوعة موجودة كملفات حقيقية في assets/upload/ وبيتم
+         تحميلها من السيرفر مباشرة. لكن الـdataUrl كان بيتنشر جوّه
+         data.json ⇒ 3.5 ميجا base64 بتتحمّل مع كل زيارة!
+
+         ده كان السبب الرئيسي في بطء الموقع (data.json = 2.7 ميجا).
+
+         ملاحظة: بنخلي المسار والاسم والأبعاد — دي كل اللي محتاجه الموقع.
+         الـdataUrl بيفضل في IndexedDB بتاع المتصفح (للشغل في اللوحة).
+         ══════════════════════════════════════════════════════════ */
+      d._images.forEach(function (im) {
+        if (im && im.dataUrl) delete im.dataUrl;
+      });
     }
 
     /* ═══ نشيل الصور المحذوفة من أصناف ومن الأقسام ═══
