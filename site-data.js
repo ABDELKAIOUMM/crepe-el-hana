@@ -115,8 +115,67 @@
     waffle: 'assets/webp/section-waffle.webp'
   };
 
+  /* ══════════════════════════════════════════════════════════
+     مُحلّل الأسماء القديمة → الجديدة
+     ──────────────────────────────────────────────────────────
+     لما بنحسّن الصور المرفوعة (PNG → WebP) بنغيّر الامتداد.
+     المتصفحات القديمة لسه عندها المسار القديم في localStorage.
+     ⇒ بنعمل خريطة: نفس اسم الملف + امتداد مختلف = نفس الصورة.
+     */
+  function buildRenameMap(base, userImages) {
+    var map = {};
+    var all = [];
+    if (base && base._images) all = all.concat(base._images);
+    if (userImages) all = all.concat(userImages);
+    var byStem = {};
+    all.forEach(function (im) {
+      if (!im || !im.path) return;
+      var stem = im.path.replace(/\.[a-z0-9]+$/i, '').toLowerCase();
+      (byStem[stem] = byStem[stem] || []).push(im.path);
+    });
+    Object.keys(byStem).forEach(function (stem) {
+      var list = byStem[stem];
+      if (list.length < 2) return;
+      list.forEach(function (p) {
+        list.forEach(function (q) {
+          if (p !== q) map[p] = q;
+        });
+      });
+    });
+    return map;
+  }
+
   function repairDeadPaths(menu, content, catalog, base, userImages) {
     var fixed = 0;
+
+    /* خريطة إعادة التسمية (اسم قديم → جديد) */
+    var renameMap = buildRenameMap(base, userImages);
+    function resolveRenamed(path) {
+      if (!path || !renameMap[path]) return path;
+      return renameMap[path];
+    }
+    function applyRename(o) {
+      if (!o || typeof o !== 'object') return 0;
+      var n = 0;
+      if (Array.isArray(o)) {
+        o.forEach(function (x) { n += applyRename(x); });
+        return n;
+      }
+      Object.keys(o).forEach(function (k) {
+        if ((k === 'img' || k === 'path') && typeof o[k] === 'string') {
+          var np = resolveRenamed(o[k]);
+          if (np !== o[k]) { o[k] = np; n++; }
+        } else {
+          n += applyRename(o[k]);
+        }
+      });
+      return n;
+    }
+    if (Object.keys(renameMap).length) {
+      fixed += applyRename(menu);
+      fixed += applyRename(content);
+      fixed += applyRename(catalog);
+    }
 
     /* ═══ قائمة الصور الموجودة فعلاً (من data.json المنشور) ═══
        أي مسار بره القائمة دي = ميت (404) → لازم يتصلح. */
@@ -349,7 +408,17 @@
           im.setAttribute('data-fallback-src', im.getAttribute('src') || '');
         }
         if (im.getAttribute('src') !== src) im.setAttribute('src', src);
-        im.removeAttribute('srcset');
+        /* ⚠️ ما نشيلش الـsrcset! ═══
+           كان السطر القديم `im.removeAttribute('srcset')` ⇒ المتصفح
+           بيحمّل النسخة الكاملة (1600px) + النسخة الصغيرة ⇒ تحميل مزدوج.
+           دلوقتي: لو الصورة اتغيّر مسارها ⇒ نشيل الـsrcset (لأنها
+           بتشير لملف تاني)، وإلا نخليها زي ما هي. */
+        var oldSrc = im.getAttribute('data-prev-img') || '';
+        if (oldSrc && oldSrc !== s.img) {
+          /* الصورة اتغيّرت ⇒ الـsrcset القديم بقى غلط */
+          im.removeAttribute('srcset');
+        }
+        im.setAttribute('data-prev-img', s.img);
         /* شبكة أمان: لو الصورة الجديدة مش موجودة → نرجع لأصل الـHTML،
            ولو هي كمان مش موجودة → نظهر إيموجي بدل مربع مكسور. */
         im.onerror = function () {
