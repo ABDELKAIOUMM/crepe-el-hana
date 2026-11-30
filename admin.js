@@ -444,14 +444,14 @@
        ⚠️ قبل كنا بنرجّع صورة القسم (section-*.webp) — وهي صورة أفقية
        16:9 للقسم كله، مش صورة المنتج! ⇒ كارت المنتج كان بيعرض
        صورة القسم (أو ريموت بالنص) — نفس المشكلة اللي بتشوفها.
-       دلوقتي: بندوّر على صورة الصنف المسمّاة باسمه (real-<قسم>-<صنف>.webp). */
+       دلوقتي: بندوّر على صورة الصنف المسمّاة باسمه داخل images/. */
     var wanted = null;
     var itemName = null;
     var mm = data && data.menu ? data.menu.filter(function (x) { return x.key === catKey; })[0] : null;
     if (mm && mm.items && mm.items[idx]) itemName = mm.items[idx].name;
 
     /* تطبيع الأسماء: المسار فيه شرطات، والاسم فيه مسافات.
-       real-سوري-برجر-بيض.webp  ⇄  سوري برجر بيض */
+       مثال: سوري-برجر-بيض.webp  ⇄  سوري برجر بيض */
     function norm(x) {
       return String(x || '').replace(/\.(webp|png|jpe?g)$/i, '')
         .replace(/-\d+$/, '')       /* شيل رقم الحجم 400/600/800 */
@@ -468,13 +468,13 @@
       if (!/\.webp$/i.test(pth)) return;
       if (/-\d{2,4}\.webp$/i.test(pth)) return;   /* -400/-600/-800 */
       if (pth.indexOf('section-') >= 0) return;      /* صورة القسم مش صورة المنتج */
-      var k = norm(pth.replace(/^assets\/webp\//, ''));
+      var k = norm(pth.replace(/^images\//, ''));
       if (k && !idxByName[k]) idxByName[k] = pth;
     });
 
     if (itemName) {
       wanted = idxByName[norm(itemName)] || null;
-      /* لو مش موجود بالاسم ⇒ أي صورة real- من نفس القسم */
+      /* لو مش موجود بالاسم ⇒ أي صورة من نفس القسم */
       if (!wanted) {
         var secNorm = norm((mm && (mm.title || mm.key)) || catKey);
         var cand = [];
@@ -2033,15 +2033,15 @@
     }
     var secObj = null;
     (data.menu || []).forEach(function (m) { if (m.key === secKey) secObj = m; });
-    /* 1) صورة من نفس القسم موجودة في قائمة الصور (غير مرفوعة) */
-    var secPrefix = 'images/real-' + (secObj ? (secObj.title || secKey) : '');
+    /* 1) صورة من نفس القسم موجودة في مجلد images/ */
+    var secPrefix = 'images/' + (secObj ? (secObj.title || secKey) : '');
     var cand = images.filter(function (im) {
       return im.path && im.path.indexOf('images/upload/') !== 0
         && !deletingPaths[im.path]
         && im.path.indexOf(secPrefix) === 0;
     });
     if (cand.length) return cand[0].path;
-    /* 2) أي صورة منشورة تانية */
+    /* 2) أي صورة تانية في مجلد images/ */
     var anyPub = images.filter(function (im) {
       return im.path && im.path.indexOf('images/upload/') !== 0 && !deletingPaths[im.path];
     });
@@ -2233,8 +2233,8 @@
       if (secCand.length) fallback = secCand[0].path;
     }
     if (!fallback && !isSectionOnly) {
-      /* صور القسم نفسه: images/real-<قسم>-*.webp */
-      var secPrefix = 'images/real-' + (secObj ? (secObj.title || secKey) : '');
+      /* صور القسم نفسه: images/<قسم>-*.webp */
+      var secPrefix = 'images/' + (secObj ? (secObj.title || secKey) : '');
       var cand = images.filter(function (im) {
         return im.path && im.path.indexOf('images/upload/') !== 0
           && im.path !== path

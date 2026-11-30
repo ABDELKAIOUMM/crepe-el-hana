@@ -257,7 +257,8 @@
   function buildRenameMap(base, userImages) {
     var map = {};
     var all = [];
-    if (base && base._images) all = all.concat(base._images);  /* توافق قديم */
+    /* مفيش manifest (_images) في البنية الجديدة — كل الصور من
+       مجلد images/ ومن الصور المرفوعة في المتصفح. */
     if (userImages) all = all.concat(userImages);
     var byStem = {};
     all.forEach(function (im) {
@@ -312,9 +313,17 @@
     /* ═══ قائمة الصور الموجودة فعلاً (من data.json المنشور) ═══
        أي مسار بره القائمة دي = ميت (404) → لازم يتصلح. */
     var validPaths = null;
-    if (base && base._images && base._images.length) {
+    if (base) {
+      /* المسارات الصالحة = كل المراجع الفعلية في البيانات */
       validPaths = {};
-      base._images.forEach(function (im) { if (im && im.path) validPaths[im.path] = 1; });
+      (base.menu || []).forEach(function (m) {
+        (m.items || []).forEach(function (it) { if (it && it.img) validPaths[it.img] = 1; });
+      });
+      Object.keys(base.catalog || {}).forEach(function (ck) {
+        ((base.catalog[ck] || {}).items || []).forEach(function (it) { if (it && it.img) validPaths[it.img] = 1; });
+      });
+      ((base.content || {}).sections || []).forEach(function (sx) { if (sx && sx.img) validPaths[sx.img] = 1; });
+      if ((base.content || {}).hero && base.content.hero.img) validPaths[base.content.hero.img] = 1;
     }
     /* ═══ المسارات الصالحة من الـmanifest المحفوظ كمان ═══
        لو المستخدم رفع صورة أو اختار صورة جديدة، المسار بتاعها لازم يبقى صالح.
@@ -766,7 +775,7 @@
     if(d.rev) return parseInt(d.rev,10)||0;
     /* مفيش rev ⇒ نحسب بصمة من المحتوى نفسه */
     try{
-      var s=JSON.stringify({m:d.menu,c:d.catalog,ct:d.content,i:(d._images||[]).map(function(x){return x.path;})});
+      var s=JSON.stringify({m:d.menu,c:d.catalog,ct:d.content});
       var h=0;
       for(var i=0;i<s.length;i++){ h=((h<<5)-h+s.charCodeAt(i))|0; }
       return Math.abs(h);
