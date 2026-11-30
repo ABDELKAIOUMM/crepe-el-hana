@@ -944,7 +944,7 @@
           "id": "syrian-سوري-بطاطس-فارم",
           "name": "سوري بطاطس فارم",
           "price": 30,
-          "img": "",
+          "img": "assets/webp/real-سوري-بطاطس-فارم.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -953,7 +953,7 @@
           "id": "syrian-سوري-برجر-سادة",
           "name": "سوري برجر سادة",
           "price": 65,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-سادة.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -962,7 +962,7 @@
           "id": "syrian-سوري-برجر-بيض",
           "name": "سوري برجر بيض",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-بيض.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -971,7 +971,7 @@
           "id": "syrian-سوري-برجر-جبنة",
           "name": "سوري برجر جبنة",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-جبنة.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -980,7 +980,7 @@
           "id": "syrian-سوري-برجر-ميكس",
           "name": "سوري برجر ميكس",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-ميكس.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -989,7 +989,7 @@
           "id": "syrian-سوري-سوسيس-ميكسكانو",
           "name": "سوري سوسيس ميكسكانو",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-سوسيس-ميكسكانو.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -998,7 +998,7 @@
           "id": "syrian-سوري-هوت-دوج",
           "name": "سوري هوت دوج",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-هوت-دوج.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1007,7 +1007,7 @@
           "id": "syrian-سوري-كفتة-جريل",
           "name": "سوري كفتة جريل",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-كفتة-جريل.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1016,7 +1016,7 @@
           "id": "syrian-سوري-تونة",
           "name": "سوري تونة",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-تونة.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1025,7 +1025,7 @@
           "id": "syrian-سوري-فراخ-بانيه",
           "name": "سوري فراخ بانيه",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-فراخ-بانيه.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1034,7 +1034,7 @@
           "id": "syrian-سوري-فراخ-الأجريك",
           "name": "سوري فراخ الأجريك",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-فراخ-الأجريك.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1043,7 +1043,7 @@
           "id": "syrian-سوري-فراخ-شيش-طاووق",
           "name": "سوري فراخ شيش طاووق",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-فراخ-شيش-طاووق.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1052,7 +1052,7 @@
           "id": "syrian-سوري-سوبر-كرانشي",
           "name": "سوري سوبر كرانشي",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-سوبر-كرانشي.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1061,7 +1061,7 @@
           "id": "syrian-سوري-كرسبى",
           "name": "سوري كرسبى",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-كرسبى.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1070,7 +1070,7 @@
           "id": "syrian-سوري-زنجر",
           "name": "سوري زنجر",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-زنجر.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1079,7 +1079,7 @@
           "id": "syrian-سوري-تشيكن-إسبشال-موتزاريلا",
           "name": "سوري تشيكن إسبشال موتزاريلا",
           "price": 100,
-          "img": "",
+          "img": "assets/webp/real-سوري-تشيكن-إسبشال-موتزاريلا.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1088,7 +1088,7 @@
           "id": "syrian-سوري-كوردن-بلو",
           "name": "سوري كوردن بلو",
           "price": 100,
-          "img": "",
+          "img": "assets/webp/real-سوري-كوردن-بلو.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1097,7 +1097,7 @@
           "id": "syrian-سوري-فاهيتا-فراخ",
           "name": "سوري فاهيتا فراخ",
           "price": 95,
-          "img": "",
+          "img": "assets/webp/real-سوري-فاهيتا-فراخ.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1106,7 +1106,7 @@
           "id": "syrian-سوري-شاورما-فراخ",
           "name": "سوري شاورما فراخ",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-شاورما-فراخ.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -3998,5 +3998,7 @@
       }
     ]
   },
-  "rev": 1
+  "rev": 2,
+  "_deletedImages": {},
+  "__fp": "4030936097:8000"
 }
