@@ -944,7 +944,7 @@
           "id": "syrian-سوري-بطاطس-فارم",
           "name": "سوري بطاطس فارم",
           "price": 30,
-          "img": "",
+          "img": "assets/webp/real-سوري-بطاطس-فارم.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -953,7 +953,7 @@
           "id": "syrian-سوري-برجر-سادة",
           "name": "سوري برجر سادة",
           "price": 65,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-سادة.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -962,7 +962,7 @@
           "id": "syrian-سوري-برجر-بيض",
           "name": "سوري برجر بيض",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-بيض.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -971,7 +971,7 @@
           "id": "syrian-سوري-برجر-جبنة",
           "name": "سوري برجر جبنة",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-جبنة.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -980,7 +980,7 @@
           "id": "syrian-سوري-برجر-ميكس",
           "name": "سوري برجر ميكس",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-برجر-ميكس.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -989,7 +989,7 @@
           "id": "syrian-سوري-سوسيس-ميكسكانو",
           "name": "سوري سوسيس ميكسكانو",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-سوسيس-ميكسكانو.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -998,7 +998,7 @@
           "id": "syrian-سوري-هوت-دوج",
           "name": "سوري هوت دوج",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-هوت-دوج.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1007,7 +1007,7 @@
           "id": "syrian-سوري-كفتة-جريل",
           "name": "سوري كفتة جريل",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-كفتة-جريل.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1016,7 +1016,7 @@
           "id": "syrian-سوري-تونة",
           "name": "سوري تونة",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-تونة.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1025,7 +1025,7 @@
           "id": "syrian-سوري-فراخ-بانيه",
           "name": "سوري فراخ بانيه",
           "price": 80,
-          "img": "",
+          "img": "assets/webp/real-سوري-فراخ-بانيه.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1034,7 +1034,7 @@
           "id": "syrian-سوري-فراخ-الأجريك",
           "name": "سوري فراخ الأجريك",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-فراخ-الأجريك.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1043,7 +1043,7 @@
           "id": "syrian-سوري-فراخ-شيش-طاووق",
           "name": "سوري فراخ شيش طاووق",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-فراخ-شيش-طاووق.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1052,7 +1052,7 @@
           "id": "syrian-سوري-سوبر-كرانشي",
           "name": "سوري سوبر كرانشي",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-سوبر-كرانشي.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1061,7 +1061,7 @@
           "id": "syrian-سوري-كرسبى",
           "name": "سوري كرسبى",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-كرسبى.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1070,7 +1070,7 @@
           "id": "syrian-سوري-زنجر",
           "name": "سوري زنجر",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-زنجر.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1079,7 +1079,7 @@
           "id": "syrian-سوري-تشيكن-إسبشال-موتزاريلا",
           "name": "سوري تشيكن إسبشال موتزاريلا",
           "price": 100,
-          "img": "",
+          "img": "assets/webp/real-سوري-تشيكن-إسبشال-موتزاريلا.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1088,7 +1088,7 @@
           "id": "syrian-سوري-كوردن-بلو",
           "name": "سوري كوردن بلو",
           "price": 100,
-          "img": "",
+          "img": "assets/webp/real-سوري-كوردن-بلو.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1097,7 +1097,7 @@
           "id": "syrian-سوري-فاهيتا-فراخ",
           "name": "سوري فاهيتا فراخ",
           "price": 95,
-          "img": "",
+          "img": "assets/webp/real-سوري-فاهيتا-فراخ.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -1106,7 +1106,7 @@
           "id": "syrian-سوري-شاورما-فراخ",
           "name": "سوري شاورما فراخ",
           "price": 90,
-          "img": "",
+          "img": "assets/webp/real-سوري-شاورما-فراخ.webp",
           "tag": "مميز",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "menuKey": "syrian"
@@ -3725,189 +3725,6 @@
       "h": 1024
     },
     {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-1-400.webp",
-      "name": "professional-overhead-pizza-isolated-dar-1-400.webp",
-      "dim": "400×180",
-      "kb": 10.3,
-      "w": 400,
-      "h": 180
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-1.webp",
-      "name": "professional-overhead-pizza-isolated-dar-1.webp",
-      "dim": "776×350",
-      "kb": 28.1,
-      "w": 776,
-      "h": 350
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-2-400.webp",
-      "name": "professional-overhead-pizza-isolated-dar-2-400.webp",
-      "dim": "400×180",
-      "kb": 10.2,
-      "w": 400,
-      "h": 180
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-2.webp",
-      "name": "professional-overhead-pizza-isolated-dar-2.webp",
-      "dim": "798×360",
-      "kb": 32.2,
-      "w": 798,
-      "h": 360
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-3-400.webp",
-      "name": "professional-overhead-pizza-isolated-dar-3-400.webp",
-      "dim": "400×232",
-      "kb": 20.8,
-      "w": 400,
-      "h": 232
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-3.webp",
-      "name": "professional-overhead-pizza-isolated-dar-3.webp",
-      "dim": "612×355",
-      "kb": 43.5,
-      "w": 612,
-      "h": 355
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-4-400.webp",
-      "name": "professional-overhead-pizza-isolated-dar-4-400.webp",
-      "dim": "400×225",
-      "kb": 13.1,
-      "w": 400,
-      "h": 225
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-4.webp",
-      "name": "professional-overhead-pizza-isolated-dar-4.webp",
-      "dim": "622×350",
-      "kb": 25.5,
-      "w": 622,
-      "h": 350
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-5-400.webp",
-      "name": "professional-overhead-pizza-isolated-dar-5-400.webp",
-      "dim": "400×175",
-      "kb": 18.2,
-      "w": 400,
-      "h": 175
-    },
-    {
-      "path": "assets/webp/professional-overhead-pizza-isolated-dar-5.webp",
-      "name": "professional-overhead-pizza-isolated-dar-5.webp",
-      "dim": "612×267",
-      "kb": 38.7,
-      "w": 612,
-      "h": 267
-    },
-    {
-      "path": "assets/webp/sq-hero-pizza-400.webp",
-      "name": "sq-hero-pizza-400.webp",
-      "dim": "400×400",
-      "kb": 35.9,
-      "w": 400,
-      "h": 400
-    },
-    {
-      "path": "assets/webp/sq-hero-pizza.webp",
-      "name": "sq-hero-pizza.webp",
-      "dim": "800×800",
-      "kb": 87.8,
-      "w": 800,
-      "h": 800
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-1-400.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-1-400.webp",
-      "dim": "400×400",
-      "kb": 23.4,
-      "w": 400,
-      "h": 400
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-1.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-1.webp",
-      "dim": "800×800",
-      "kb": 53.9,
-      "w": 800,
-      "h": 800
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-2-400.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-2-400.webp",
-      "dim": "400×400",
-      "kb": 24.1,
-      "w": 400,
-      "h": 400
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-2.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-2.webp",
-      "dim": "800×800",
-      "kb": 56.2,
-      "w": 800,
-      "h": 800
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-3-400.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-3-400.webp",
-      "dim": "400×400",
-      "kb": 25.1,
-      "w": 400,
-      "h": 400
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-3.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-3.webp",
-      "dim": "800×800",
-      "kb": 60.2,
-      "w": 800,
-      "h": 800
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-4-400.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-4-400.webp",
-      "dim": "400×400",
-      "kb": 18.9,
-      "w": 400,
-      "h": 400
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-4.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-4.webp",
-      "dim": "800×800",
-      "kb": 43.6,
-      "w": 800,
-      "h": 800
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-5-400.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-5-400.webp",
-      "dim": "400×400",
-      "kb": 33.2,
-      "w": 400,
-      "h": 400
-    },
-    {
-      "path": "assets/webp/sq-professional-overhead-pizza-isolated-dar-5.webp",
-      "name": "sq-professional-overhead-pizza-isolated-dar-5.webp",
-      "dim": "800×800",
-      "kb": 74.3,
-      "w": 800,
-      "h": 800
-    },
-    {
-      "path": "assets/upload/pngwing.com.webp",
-      "name": "pngwing.com.png",
-      "dim": "600×600",
-      "w": 600,
-      "h": 600
-    },
-    {
       "path": "assets/upload/toppng.com-pasta-with-vegetables-and-tomato-sauce-301x302.webp",
       "name": "toppng.com-pasta-with-vegetables-and-tomato-sauce-301x302.png",
       "dim": "301×302",
@@ -3998,5 +3815,8 @@
       }
     ]
   },
-  "rev": 1
+  "rev": 1,
+  "_deletedImages": {
+    "assets/upload/pngwing.com.webp": 1
+  }
 }
