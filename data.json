@@ -557,7 +557,8 @@
           "name": "سوري شاورما فراخ",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "img": "",
-          "price": 90
+          "price": 90,
+          "base": 90
         }
       ],
       "img": ""
@@ -1444,7 +1445,7 @@
         "num": "01",
         "title": "سوري",
         "desc": "19 ساندوتش سوري متنوع",
-        "img": ""
+        "img": "images/upload/section-pizza.webp"
       },
       {
         "key": "pasta",
@@ -1559,7 +1560,7 @@
       }
     ]
   },
-  "rev": 7,
+  "rev": 8,
   "_deletedImages": {
     "assets/webp/real-باستا-الفريدو-فراخ-800.webp": 1,
     "assets/webp/real-باستا-إستربس-400.webp": 1,
@@ -1872,5 +1873,5 @@
     "assets/upload/pngwing.com.png": 1,
     "assets/upload/_Pngtree_a_plate_of_chocolate_crepes_15608829.png": 1
   },
-  "__fp": "330949920:5083"
+  "__fp": "155661829:5115"
 }
