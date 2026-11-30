@@ -137,16 +137,43 @@
        صورة بالغلط، تفضل ممسوحة للأبد (ومش بترجع حتى لو data.json اتصلّح).
        بنشيلها من كل مكان: menu + catalog. */
     try {
-      (data.menu || []).forEach(function (sec) {
-        (sec.items || []).forEach(function (it) {
+      /* ═══ الحذف النهائي: نفضّي كل مرجع لصورة محذوفة ═══
+         ده آخر خط دفاع — بيضمن إن الصورة المحذوفة ما ترجعش
+         في أي حفظ بعدي (ولا في الـmanifest ولا في الـdata). */
+      var isDel = function (p) {
+        if (!p) return false;
+        if (deletedPaths[p]) return true;
+        var b = baseImgPath(p);
+        if (deletedPaths[b]) return true;
+        return Object.keys(deletedPaths).some(function (k) { return baseImgPath(k) === b; });
+      };
+      var stripDeleted = function (obj) {
+        (obj || []).forEach(function (it) {
           if (it.__noImg) delete it.__noImg;
+          if (it.img && isDel(it.img)) it.img = '';
         });
-      });
+      };
+      (data.menu || []).forEach(function (sec) { stripDeleted(sec.items); });
       Object.keys(data.catalog || {}).forEach(function (k) {
-        ((data.catalog[k] || {}).items || []).forEach(function (it) {
-          if (it.__noImg) delete it.__noImg;
-        });
+        stripDeleted((data.catalog[k] || {}).items);
       });
+      /* صور الأقسام + الخلفية */
+      stripDeleted(data.content && data.content.sections);
+      if (data.content && data.content.hero && data.content.hero.img && isDel(data.content.hero.img)) {
+        data.content.hero.img = '';
+      }
+      /* الـmanifest نفسه */
+      if (data._images && data._images.length) {
+        data._images = data._images.filter(function (im) {
+          return !(im && im.path && isDel(im.path));
+        });
+      }
+      /* ═══ لائحة المحذوفات في الـdata نفسها ═══
+         بتتنشر مع data.json ⇒ كل الزوار (مش بس متصفح الأدمن)
+         يعرفوا إن الصورة دي اتمسحت نهائياً. */
+      var dd = data._deletedImages && typeof data._deletedImages === 'object' ? data._deletedImages : {};
+      Object.keys(deletedPaths).forEach(function (k) { dd[k] = 1; });
+      data._deletedImages = dd;
     } catch (e) { /* تجاهل */ }
     /* نزامن catalog مع menu الأول (عشان الملف المنشور متسق) */
     try { syncCatalogFromMenu(); } catch (e) { /* تجاهل */ }
@@ -360,12 +387,23 @@
      وقت البناء ⇒ هما مرجع صور سليم حتى لو data.json اتنشر ناقص. */
   function safeImgFor(item, catKey, idx) {
     try {
+      /* ⚠️ صورة محذوفة ⇒ ما نرجّعهاش أبداً */
+      var isDel = function (p) {
+        if (!p) return false;
+        if (deletedPaths[p]) return true;
+        var b = baseImgPath(p);
+        if (deletedPaths[b]) return true;
+        Object.keys(deletedPaths).forEach(function (k) {
+          if (baseImgPath(k) === b) return true;
+        });
+        return false;
+      };
       var m = (typeof __menu_default !== 'undefined') ? __menu_default : null;
       var hit = null;
       (m || []).forEach(function (sec) {
         if (sec.key !== catKey) return;
         (sec.items || []).forEach(function (it) {
-          if (!hit && it.img && ((item && item.id && it.id === item.id) || (item && item.name && it.name === item.name))) hit = it.img;
+          if (!hit && it.img && !isDel(it.img) && ((item && item.id && it.id === item.id) || (item && item.name && it.name === item.name))) hit = it.img;
         });
       });
       if (!hit && idx !== undefined && idx !== null) {
@@ -378,8 +416,8 @@
         if (csec && csec.items) {
           var ci = (item && item.id) ? csec.items.filter(function (x) { return x.id === item.id; })[0]
                   : (item && item.name) ? csec.items.filter(function (x) { return x.name === item.name; })[0] : null;
-          if (ci && ci.img) hit = ci.img;
-          else if (idx !== undefined && csec.items[idx] && csec.items[idx].img) hit = csec.items[idx].img;
+          if (ci && ci.img && !isDel(ci.img)) hit = ci.img;
+          else if (idx !== undefined && csec.items[idx] && csec.items[idx].img && !isDel(csec.items[idx].img)) hit = csec.items[idx].img;
         }
       }
       return hit || null;
@@ -511,9 +549,15 @@
       (sec.items || []).forEach(function (it, i) {
         if (isUserUploadPath(it.img)) return;   /* صورة مرفوعة ⇒ ما نلمسهاش */
         var bad = !it.img || DEAD_PATTERNS.test(it.img);
-        /* لو الصنف بلا صورة ⇒ نجيبها من الثوابت المولّدة (data.json وقت البناء)
-           أو من الـmanifest المنشور. ده بيشفي لو الـmenu اتنشر ناقص. */
-        if (!it.img) {
+        /* ═══ ⚠️ لو المستخدم حذف الصورة عمداً ⇒ ما نرجّعهاش ═══
+           الحذف النهائي لازم يفضل حاصل — ما نرجّعش الصورة من
+           الثوابت المولّدة ولا من الـmanifest. */
+        if (it.img && deletedPaths[it.img]) {
+          it.img = ''; fixed++; bad = true;
+        }
+        /* لو الصنف بلا صورة (Operators مش محذوفينها) ⇒ نجيبها من الثوابت
+           المولّدة (data.json وقت البناء) أو من الـmanifest المنشور. */
+        if (!it.img && !deletedPaths[baseImgPath(it.id || it.name)]) {
           var alt = safeImgFor(it, sec.key, i);
           if (alt) { it.img = alt; it.__noImg = 0; delete it.__noImg; fixed++; bad = false; }
         }
@@ -625,10 +669,19 @@
           for (var k in si) {
             if (Object.prototype.hasOwnProperty.call(si, k)) bi[k] = si[k];
           }
-          /* ═══ حذف الصورة (img فارغ) → تفضل بدون صورة ═══
-             ⚠️ العلامة __noImg مش بتتخزّن (كانت بتتمسح صورة للأبد).
-             واحنا بنشيلها نهائياً من كل نسخة. */
-          if (si.img === '' || si.img === null) { bi.img = ''; }
+          /* ═══ ⚠️ الحذف النهائي له الأولوية العليا ═══
+             لو الصورة في لائحة المحذوفات ⇒ نفضّي المرجع نهائياً،
+             حتى لو الـbase (المنشور) أو الـsaved (localStorage) لسه فيها.
+             من غير ده: المستخدم بيمسح الصورة ⇒ بترجع تاني! */
+          var siDel = si.img && deletedPaths[si.img];
+          var biDel = bi.img && deletedPaths[bi.img];
+          if (siDel || biDel) {
+            bi.img = '';
+          } else if (si.img === '' || si.img === null) {
+            /* حذف الصورة (img فارغ) → تفضل بدون صورة */
+            bi.img = '';
+          }
+          /* العلامة __noImg مش بتتخزّن (كانت بتتمسح صورة للأبد) */
           delete bi.__noImg;
           if (!bi.id) bi.id = si.id;
         });

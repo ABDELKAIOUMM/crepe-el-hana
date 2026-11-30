@@ -111,6 +111,18 @@
     var d = JSON.parse(JSON.stringify(data || {}));
     var del = deleted || {};
 
+    /* ═══ لائحة المحذوفات المنشورة (server-side) ═══
+       لازم تكون في data.json المنشور — عشان كل الزوار (مش بس متصفح
+       الأدمن) يعرفوا إن الصورة دي اتمسحت نهائياً وما يرجعوش يطلّعوها.
+       من غيرها: الزائر الجديد هيشوف الصورة القديمة في الثوابت المولّدة
+       أو في الكاش بتاعه. */
+    var publishedDel = d._deletedImages && typeof d._deletedImages === 'object' ? d._deletedImages : {};
+    Object.keys(del).forEach(function (p) {
+      if (!p) return;
+      publishedDel[p] = Date.now ? 1 : 1;
+    });
+    d._deletedImages = publishedDel;
+
     /* ═══════════ أمان: لائحة المحذوفات ═══════════
        لائحة المحذوفات (tombstones) محلية للمتصفح ده. لو المستخدم
        حذف صورة في متصفح تاني ثم نشر من متصفح مختلف، اللائحة دي
@@ -132,6 +144,8 @@
     }
     if (d.content && d.content.sections) {
       d.content.sections.forEach(function (sx) { if (sx.img) stillUsed[sx.img] = 1; });
+    /* خلفية الرئيسية كمان صورة مستخدمة — ما تتحذفش */
+    if (d.content && d.content.hero && d.content.hero.img) stillUsed[d.content.hero.img] = 1;
     }
     /* اللائحة الفعّالة = المحذوف اللي مش مستخدم في أي مكان */
     var effDel = {};
@@ -277,15 +291,61 @@
               .then(function () {
                 done++;
                 log('✅ ' + f.path + ' (' + done + '/' + files.length + ')');
+              })
+              .catch(function (e) {
+                var m = e && e.message ? e.message : String(e);
+                /* ═══ سباق SHA: الملف اتغيّر بين ما قرنّا SHA والكتابة ═══
+                   (بيحصل لو في حذف/رفع متزامن). نعيد المحاولة بالـSHA الجديد. */
+                if (/is at .* but expected/i.test(m)) {
+                  return getFile(repo, branch, f.path, token).then(function (ex2) {
+                    return putFile(repo, branch, f.path, f.content, ex2 ? ex2.sha : null,
+                                   msg + ' (' + f.path + ')', token);
+                  }).then(function () {
+                    done++;
+                    log('✅ ' + f.path + ' (' + done + '/' + files.length + ')');
+                  }).catch(function (e2) {
+                    log('⚠️ فشل رفع ' + f.path + ': ' + (e2 && e2.message ? e2.message : e2));
+                  });
+                }
+                log('⚠️ فشل رفع ' + f.path + ': ' + m);
               });
           });
         });
       });
       /* ═══ حذف الصور المحذوفة من الـrepo فعلاً ═══
          (ده اللي بيفضّي مساحة GitHub — مجرد شيلها من الـmanifest مش كفاية) */
-      /* هنحذف من السيرفر فقط الصور المرفوعة اللي اتشالت من كل الأصناف فعلاً */
+      /* ═══ الحذف النهائي: أي صورة اتمسحت من اللوحة ═══
+         - من كل المجلدات (assets/upload/ و assets/webp/ و غيرها)
+         - مع نسخ الأحجام (-400/-800/-1200)
+         - بشرط إنها ما بقاش مستخدمة في أي صنف/قسم/خلفية
+         (القاعدة الذهبية: ما نمحوش صورة لسه مستخدمة) */
+      var baseOf = function (p) {
+        return String(p || '').replace(/-\d{2,4}\.(webp|png|jpe?g)$/i, '.$1');
+      };
+      /* ═══ نحسب «لسه مستخدمة» هنا كمان ═══
+         (stillUsed جوّه collectPayload — مش مرئية هنا.
+          لازم نحسبها من نفس البيانات عشان نضمن عدم حذف صورة مستعملة.) */
+      var usedHere = {};
+      (data.menu || []).forEach(function (sec) {
+        (sec.items || []).forEach(function (it) { if (it.img) usedHere[it.img] = 1; });
+      });
+      Object.keys((data.catalog) || {}).forEach(function (k) {
+        ((data.catalog[k] || {}).items || []).forEach(function (it) { if (it.img) usedHere[it.img] = 1; });
+      });
+      (((data.content || {}).sections) || []).forEach(function (sx) { if (sx.img) usedHere[sx.img] = 1; });
+      if (((data.content || {}).hero || {}).img) usedHere[data.content.hero.img] = 1;
+      /* واللي اتمسح فعلاً (effDel) نعتبره مش مستخدم */
       var delPaths = Object.keys(deleted).filter(function (p) {
-        return p && p.indexOf('assets/upload/') === 0 && !stillUsed[p];
+        if (!p) return false;
+        /* نشيل كل المسارات اللي بتشير لنفس الصورة (نسخ الأحجام) */
+        return !usedHere[p] && !usedHere[baseOf(p)];
+      });
+      /* نوسّع بالنسخ الأحجام لنفس الصورة */
+      var fam = {};
+      delPaths.forEach(function (p) { fam[baseOf(p)] = 1; });
+      var manifestPaths = (data._images || []).map(function (im) { return im && im.path; }).filter(Boolean);
+      manifestPaths.forEach(function (p) {
+        if (fam[baseOf(p)] && delPaths.indexOf(p) === -1 && !usedHere[p]) delPaths.push(p);
       });
       var delChain = Promise.resolve();
       var delDone = 0;
@@ -299,7 +359,15 @@
                 log('🗑️ اتحذفت من السيرفر: ' + p + ' (' + delDone + '/' + delPaths.length + ')');
               });
           }).catch(function (e) {
-            log('⚠️ متحذفش ' + p + ': ' + (e && e.message ? e.message : e));
+            var msg = e && e.message ? e.message : String(e);
+            /* ═══ الملف مش موجود / اتمسح فعلاً ⇒ ده نجاح مش فشل ═══
+               (سباق SHA بيحصل لما الملف يكون اتمسح في محاولة قبلها) */
+            if (/404|not found|is at .* but expected/i.test(msg)) {
+              delDone++;
+              log('🗑️ اتحذفت من السيرفر (متبقاش موجودة): ' + p);
+              return;
+            }
+            log('⚠️ متحذفش ' + p + ': ' + msg);
           });
         });
       });

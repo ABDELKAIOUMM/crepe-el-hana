@@ -8,6 +8,7 @@
   /* كل الثوابت من المكتبة المشتركة ch-core.js (مصدر واحد للجميع) */
   var CH = window.CH || {};
   var LS_KEY   = CH.LS_KEY   || 'crepeElHana_data_v1';
+  var DEL_KEY  = CH.DEL_KEY  || 'crepeElHana_deleted_images_v1';
   var SCALE_KEY= CH.SCALE_KEY|| 'crepeElHana_scale_v1';
 
   /* ═══════════ بناء catalog من menu (مصدر واحد للحقيقة) ═══════════
@@ -17,23 +18,94 @@
   /* ═══ خريطة صور السلامة من الثوابت المولّدة في site.js ═══
      (= data.json وقت البناء). لو>data.json المنشور ناقص/تالف،
      بنرجع الصورة الصح من هنا بدل ما الكارت يطلع فاضي. */
+  /* ═══ الصور اللي المستخدم حذفها (tombstones) ═══
+     ⚠️ لازم نقرأها هنا! من غير كده:
+     - safeImg() بيرجّع الصورة المحذوفة من الثوابت المولّدة
+     - ⇒ المستخدم بيمسح الصورة من اللوحة بس بتظهر تاني في الموقع!
+     الـtombstone هو|source of truth: أي صورة محذوفة ما ترجعش. */
+  var _SERVER_DEL = null;
+  /* ═══ قائمة الصور المحذوفة (من المتصفح + من السيرفر) ═══
+     الـserver-side (_deletedImages في data.json) هي الأهم:
+     بتخلي كل الزوار — مش بس متصفح الأدمن — يشوفوا إن الصورة
+     اتمسحت نهائياً. */
+  function serverDeleted() {
+    if (_SERVER_DEL) return _SERVER_DEL;
+    var m = {};
+    try {
+      var base = window.__BASE_DATA || null;
+      if (base && base._deletedImages && typeof base._deletedImages === 'object') {
+        Object.keys(base._deletedImages).forEach(function (k) { m[k] = 1; });
+      }
+    } catch (e) {}
+    _SERVER_DEL = m;
+    return m;
+  }
+
+  function deletedImages() {
+    var t = {};
+    try {
+      var l = JSON.parse(localStorage.getItem(DEL_KEY) || 'null');
+      if (l && typeof l === 'object') Object.keys(l).forEach(function (k) { t[k] = 1; });
+    } catch (e) {}
+    /* ندمج مع قائمة السيرفر */
+    var s = serverDeleted();
+    Object.keys(s).forEach(function (k) { t[k] = 1; });
+    return t;
+  }
+  function isDeletedImage(path) {
+    if (!path) return false;
+    var t = deletedImages();
+    if (t[path]) return true;
+    /* نسخ الأحجام: لو الصورة الأصلية محذوفة ⇒ نسخها كمان محذوفة */
+    var base = String(path).replace(/-\d{2,4}\.(webp|png|jpe?g)$/i, '.$1');
+    if (t[base]) return true;
+    return false;
+  }
+
+  /* ═══ الحفظ المحلي — دالة واحدة تمرّ بكل الحفظات ═══
+     ⚠️ لازم أي كتابة لـlocalStorage تفضّي مراجع الصور المحذوفة.
+     من غير ده: أي صفحة الموقع بتكتب النسخة المنشورة فوق localStorage
+     وبترجّع الصورة المحذوفة (وده بالظبط اللي المستخدم شافه). */
+  function saveLocal(obj) {
+    try {
+      if (!obj) return;
+      var strip = function (arr) {
+        (arr || []).forEach(function (it) {
+          if (it && it.img && isDeletedImage(it.img)) it.img = '';
+        });
+      };
+      (obj.menu || []).forEach(function (sec) { strip(sec.items); });
+      Object.keys(obj.catalog || {}).forEach(function (k) {
+        strip((obj.catalog[k] || {}).items);
+      });
+      strip(obj.content && obj.content.sections);
+      if (obj.content && obj.content.hero && obj.content.hero.img
+          && isDeletedImage(obj.content.hero.img)) {
+        obj.content.hero.img = '';
+      }
+      localStorage.setItem(LS_KEY, JSON.stringify(obj));
+    } catch (e) { /* تجاهل */ }
+  }
+
   var _SAFE_IMG = null;
   function safeImg() {
     if (_SAFE_IMG) return _SAFE_IMG;
     var map = {};
+    var del = deletedImages();
     try {
       /* ⚠️ site-data.js بيتحمّل قبل site.js ⇒ الثوابت ممكن تكون لسه
          مش موجودة. فبنحسبها lazily أول ما نحتاجها. */
       var m = (typeof __menu_default !== 'undefined') ? __menu_default : null;
       (m || []).forEach(function (sec) {
         (sec.items || []).forEach(function (it) {
-          if (it && it.img) map[it.id || it.name] = it.img;
+          /* ⚠️ ما نرجّعش صورة محذوفة — حتى لو في الثوابت المولّدة */
+          if (it && it.img && !del[it.img] && !isDeletedImage(it.img)) map[it.id || it.name] = it.img;
         });
       });
       var c = typeof __catalog_default !== 'undefined' ? __catalog_default : null;
       if (c) Object.keys(c).forEach(function (k) {
         (c[k].items || []).forEach(function (it) {
-          if (it && it.img && !map[it.id || it.name]) map[it.id || it.name] = it.img;
+          if (it && it.img && !map[it.id || it.name] && !del[it.img] && !isDeletedImage(it.img)) map[it.id || it.name] = it.img;
         });
       });
     } catch (e) {}
@@ -52,6 +124,12 @@
     menu.forEach(function (sec) {
       (sec.items || []).forEach(function (it) {
         if (it.__noImg) { delete it.__noImg; n++; }
+        /* ═══ لو الصورة اتمسحت من السيرفر ⇒ نشيل المرجع نهائياً ═══
+           (المستخدم حذفها عمداً ⇒ ما ترجعش من الثوابت ولا من الـmanifest) */
+        if (it.img && isDeletedImage(it.img)) {
+          it.img = ''; n++;
+          return;
+        }
         if (!it.img) {
           var alt = map[it.id] || map[it.name];
           if (alt) { it.img = alt; n++; }
@@ -668,6 +746,11 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var base = d || {};
+        /* ═══ نحفظ الـdata المنشورة كاملة ═══
+           عشان نقدر نقرأ منها لائحة الصور المحذوفة (_deletedImages)
+           ⇒ كل الزوار ي respect الحذف، مش بس متصفح الأدمن. */
+        window.__BASE_DATA = base;
+        _SERVER_DEL = null;   /* نreset الكاش — البيانات الجديدة قد تكون مختلفة */
 
         /* ═══ 0) بصمة المحتوى: لو النسخة المحفوظة قديمة ⇒ بنمسحها ═══
            (منع ظهور محتوى قديم للزائر — مهم جداً بعد حذف/تغيير الصور) */
@@ -694,7 +777,29 @@
           try{
             var __fresh=JSON.parse(JSON.stringify(base));
             __fresh.rev=pubRev;
-            localStorage.setItem(LS_KEY, JSON.stringify(__fresh));
+            /* ═══ ⚠️ ما نمسحش تعديلات المستخدم اللي لسه مش منشورة ═══
+               الـpurged معناها إن النسخة المحلية كانت قديمة.
+               لكن لو المستخدم حذف صورة (tombstone) فالمرجع لازم يفضل
+               فارغ — حتى لو data.json المنشور لسه فيها الصورة
+               (لأن الحذف لسه ما اتنشرش). */
+            var __del = deletedImages();
+            var __stripDel = function (obj) {
+              (obj || []).forEach(function (it) {
+                if (!it || !it.img) return;
+                var bb = String(it.img).replace(/-\d{2,4}\.(webp|png|jpe?g)$/i, '.$1');
+                if (__del[it.img] || __del[bb]) it.img = '';
+              });
+            };
+            (__fresh.menu || []).forEach(function (sec) { __stripDel(sec.items); });
+            Object.keys(__fresh.catalog || {}).forEach(function (k) {
+              __stripDel((__fresh.catalog[k] || {}).items);
+            });
+            __stripDel(__fresh.content && __fresh.content.sections);
+            if (__fresh.content && __fresh.content.hero && __fresh.content.hero.img) {
+              var hb = String(__fresh.content.hero.img).replace(/-\d{2,4}\.(webp|png|jpe?g)$/i, '.$1');
+              if (__del[__fresh.content.hero.img] || __del[hb]) __fresh.content.hero.img = '';
+            }
+            saveLocal(__fresh);
           }catch(e){}
           injectUploadedImages(function () {
             applyContent(window.__CONTENT_OVERRIDE);
@@ -732,6 +837,17 @@
               // تعديلات المستخدم (الصورة/الاسم/الأسعار) هي اللي ليها الأولوية
               for (var k in si) {
                 if (Object.prototype.hasOwnProperty.call(si, k)) merged[k] = si[k];
+              }
+              /* ═══ ⚠️ الحذف النهائي له الأولوية العليا ═══
+                 لو الصورة اتمسحت (tombstone) ⇒ نفضّي المرجع نهائياً،
+                 حتى لو الـbase (المنشور) لسه فيها، وحتى لو الـsaved
+                 (localStorage) لسه فيها.
+                 من غير ده: المستخدم بيمسح الصورة ⇒ بتظهر تاني! */
+              if (merged.img && isDeletedImage(merged.img)) {
+                merged.img = '';
+              }
+              if (si.img && isDeletedImage(si.img)) {
+                merged.img = '';
               }
               /* ═══ لو المستخدم حذف الصورة (img = '' فارغ) → نخلّيها بدون صورة ═══
                  ⚠️ مهم: بنشيل __noImg من النسخة المحفوظة.
@@ -805,7 +921,7 @@
               __s.menu = window.__MENU_OVERRIDE;
               __s.content = window.__CONTENT_OVERRIDE;
               __s.catalog = window.__CATALOG_OVERRIDE;
-              localStorage.setItem(LS_KEY, JSON.stringify(__s));
+              saveLocal(__s);
             }
           } catch (e) { /* تجاهل */ }
         }
@@ -819,7 +935,7 @@
             /* ⚠️ ما ن loweringش الـrev لو كان أعلى (تعديلات غير منشورة) */
             var __lr = parseInt(__ls.rev,10)||0;
             __ls.rev = (__lr > pubRev) ? __lr : pubRev;
-            localStorage.setItem(LS_KEY, JSON.stringify(__ls));
+            saveLocal(__ls);
           }
         } catch(e){}
         /* ═══ البيانات جاهزة ⇒ نرسم بالبيانات صح (مش بالافتراضية القديمة) ═══ */
