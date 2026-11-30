@@ -236,27 +236,31 @@ function panelHTML(m){
     if(ss.length){
       const rows=ss.map(function(s){
         return `<div class="price-row">
-          <button type="button" class="price-pill wa-clickable" data-size="${esc(s.label)}" data-qv-price="${esc(s.label)}" aria-label="ضيف ${esc(it.name)} ${esc(s.label)} للسلة">
+          <a class="price-pill" href="product.html?cat=${m.key}&id=${encodeURIComponent(it.id)}" data-size="${esc(s.label)}" aria-label="${esc(it.name)} ${esc(s.label)}">
             <span class="pr-size">${esc(s.label)}</span>
             <span class="pr-price">${s.price}<i>ج.م</i></span>
-          </button>
-          <button type="button" class="wa-add" aria-label="زيد ${esc(it.name)} ${esc(s.label)}">+</button>
+          </a>
         </div>`;
       }).join('');
-      return `<article class="menu-card menu-card-sizes reveal" style="transition-delay:${i*0.03}s" data-qv-item="${esc(it.id||'')}">
-        <button type="button" class="card-link card-link-img" data-qv-img aria-label="${esc(it.name)}">
+      /* ═══ أي ضغط على الكارت ⇒ صفحة المنتج مباشرة ═══
+         مفيش نافذة عرض سريع — الصورة والاسم والأسعار كلها روابط. */
+      const itemUrl = `product.html?cat=${m.key}&id=${encodeURIComponent(it.id)}`;
+      return `<article class="menu-card menu-card-sizes reveal" style="transition-delay:${i*0.03}s" data-item-url="${itemUrl}">
+        <a class="card-link card-link-img" href="${itemUrl}" aria-label="${esc(it.name)}">
           ${it.img?`<span class="card-img" data-emoji="${m.emoji}"><img data-imgpath="${esc(it.img)}" src="${imageSrc(it.img)}" alt="${esc(it.name)}" loading="lazy" decoding="async"${cardSrcset(it.img)?` srcset="${cardSrcset(it.img)}" sizes="(max-width:640px) 44vw, 300px"`:''} onerror="imgFallback(this)"></span>`:`<span class="card-emoji">${m.emoji}</span>`}
-        </button>
+        </a>
         <div class="card-body">
           <div class="card-sizes">${rows}</div>
-          <a class="card-name" href="product.html?cat=${m.key}&id=${encodeURIComponent(it.id)}">
+          <a class="card-name" href="${itemUrl}">
             <h3>${esc(it.name)}</h3>
             ${it.desc?`<p class="card-desc">${esc(it.desc)}</p>`:''}
           </a>
         </div>
       </article>`;
     }
-    return `<article class="menu-card reveal" style="transition-delay:${i*0.03}s" data-qv-item="${esc(it.id||'')}"><button type="button" class="card-link" data-qv-img aria-label="${esc(it.name)}">${it.img?`<span class="card-img" data-emoji="${m.emoji}"><img data-imgpath="${esc(it.img)}" src="${imageSrc(it.img)}" alt="${esc(it.name)}" loading="lazy" decoding="async"${cardSrcset(it.img)?` srcset="${cardSrcset(it.img)}" sizes="(max-width:640px) 46vw, 180px"`:''} onerror="imgFallback(this)"></span>`:`<span class="card-emoji">${m.emoji}</span>`}<h3>${esc(it.name)}</h3></button><div class="card-bottom"><span class="card-price">${it.price} <i>ج.م</i></span><button type="button" class="button primary" data-qv-price="" data-qv-price-one="1">اطلبها ←</button></div></article>`;
+    /* ═══ أي ضغط على الكارت ⇒ صفحة المنتج مباشرة ═══ */
+    const itemUrl1 = `product.html?cat=${m.key}&id=${encodeURIComponent(it.id)}`;
+    return `<article class="menu-card reveal" style="transition-delay:${i*0.03}s" data-item-url="${itemUrl1}"><a class="card-link" href="${itemUrl1}" aria-label="${esc(it.name)}">${it.img?`<span class="card-img" data-emoji="${m.emoji}"><img data-imgpath="${esc(it.img)}" src="${imageSrc(it.img)}" alt="${esc(it.name)}" loading="lazy" decoding="async"${cardSrcset(it.img)?` srcset="${cardSrcset(it.img)}" sizes="(max-width:640px) 46vw, 180px"`:''} onerror="imgFallback(this)"></span>`:`<span class="card-emoji">${m.emoji}</span>`}<h3>${esc(it.name)}</h3></a><div class="card-bottom"><span class="card-price">${it.price} <i>ج.م</i></span><a class="button primary" href="${itemUrl1}">اطلبها ←</a></div></article>`;
   }).join('');
   const hasSz=m.items.some(function(it){return itemSizesOf(m,it).length;});
   return head+`<div class="menu-cards${hasSz?' menu-cards-sizes':''}">${cards}</div>`;

@@ -657,15 +657,9 @@
     });
     document.querySelectorAll('.wa-added').forEach(el => el.classList.remove('wa-added'));
 
-    // 2) روابط الكروت (السعر الواحد) → ما تضيفش، بس تفتح النافذة (qv.js بيربطها)
-    document.querySelectorAll('.menu-card:not(.menu-card-sizes) .button').forEach(b => {
+    // 2) الكروت دلوقتي روابط مباشرة لصفحة المنتج — نشيل أي onclick قديم
+    document.querySelectorAll('.menu-card .button, .menu-card .price-pill').forEach(b => {
       b.removeAttribute('onclick');
-    });
-
-    // 3) سعر البيتزا: نشيل أي onclick قديم ونترك الربط لـ qv.js
-    document.querySelectorAll('.price-pill').forEach(pill => {
-      pill.removeAttribute('onclick');
-      pill.classList.add('wa-clickable');
     });
   }
 
