@@ -53,19 +53,6 @@
 
         <div class="wa-items" id="waItems"></div>
 
-        <div class="wa-offer" id="waOffer">
-          <div class="wa-offer-top">
-            <span class="wa-offer-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-            </span>
-            <div>
-              <b id="waOfferTitle">اقتربت من مشروب مجاني</b>
-              <small id="waOfferText">ضيف أكل أكتر واحصل على مشروب مجاني مع الطلب.</small>
-            </div>
-          </div>
-          <div class="wa-offer-track"><i id="waOfferBar"></i></div>
-        </div>
-
         <div class="wa-summary">
           <div><span>عدد الأكلات</span><b id="waCount">0</b></div>
           <div class="wa-total"><span>الإجمالي</span><b id="waTotal">0 ج.م</b></div>
@@ -504,35 +491,6 @@
     countEl.textContent = cart.reduce((a, x) => a + x.qty, 0);
     const total = cart.reduce((a, x) => a + unitPrice(x) * x.qty, 0);
     totalEl.textContent = total + ' ج.م';
-    renderOffer(total);
-  }
-
-  /* 🎁 عرض «مشروب مجاني» — بيحسب في السلة ويشجع يطلب أكتر */
-  function renderOffer(total) {
-    const box = modal && modal.querySelector('#waOffer');
-    if (!box) return;
-    const title = box.querySelector('#waOfferTitle');
-    const text = box.querySelector('#waOfferText');
-    const bar = box.querySelector('#waOfferBar');
-
-    if (total < 300) {
-      const left = 300 - total;
-      title.textContent = 'اقتربت من مشروب مجاني';
-      text.textContent = 'ضيف بـ ' + left + ' ج.م بس وتاخد مشروب مجاني مع الطلب.';
-      bar.style.width = Math.min(100, (total / 300) * 100) + '%';
-      box.classList.remove('achieved');
-    } else if (total < 500) {
-      const left = 500 - total;
-      title.textContent = 'مشروب مجاني اتفتح!';
-      text.textContent = 'ممتاز! ضيف ' + left + ' ج.م بس وتحصل على توصيل مجاني كمان.';
-      bar.style.width = ((total / 500) * 100) + '%';
-      box.classList.add('achieved');
-    } else {
-      title.textContent = 'التوصيل المجاني اتفتح!';
-      text.textContent = 'تهانينا، طلبك مؤهل للتوصيل المجاني والمشروب المجاني.';
-      bar.style.width = '100%';
-      box.classList.add('achieved');
-    }
   }
 
   /* ============================================================
