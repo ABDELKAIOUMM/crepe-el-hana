@@ -18,20 +18,15 @@
 
   /* ═══ قواعد الصور الميتة — مصدر واحد ═══
      أي مسار هنا بيعني إن الصورة اتشالت من السيرفر.
-     ملاحظة مهمة: مسارات assets/upload/ مش ميتة أبداً —
+     ملاحظة مهمة: مسارات images/upload/ مش ميتة أبداً —
      الصور المرفوعة بتتخزن في IndexedDB عند العميل. */
   var DEAD_RE = /sq-professional-overhead|professional-overhead-pizza-isolated/i;
 
-  var SEC_FALLBACK = {
-    pizza: 'assets/webp/section-pizza.webp',
-    syrian: 'assets/webp/section-syrian.webp',
-    pasta: 'assets/webp/section-pasta.webp',
-    sweet_crepe: 'assets/webp/section-crepe.webp',
-    waffle: 'assets/webp/section-waffle.webp'
-  };
+  /* مفيش صورة بديلة ثابتة — أي مسار ثابت = 404 */
+  var SEC_FALLBACK = {};
 
   function isUploadPath(p) {
-    return !!p && (p.indexOf('assets/upload/') === 0 || p.indexOf('data:image') === 0);
+    return !!p && (p.indexOf('images/upload/') === 0 || p.indexOf('data:image') === 0);
   }
 
   function isDeadPath(p) {

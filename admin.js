@@ -162,12 +162,7 @@
       if (data.content && data.content.hero && data.content.hero.img && isDel(data.content.hero.img)) {
         data.content.hero.img = '';
       }
-      /* الـmanifest نفسه */
-      if (data._images && data._images.length) {
-        data._images = data._images.filter(function (im) {
-          return !(im && im.path && isDel(im.path));
-        });
-      }
+      /* الـmanifest بيتولّد من مجلد images/ — مش بنخزّنه في data.json */
       /* ═══ لائحة المحذوفات في الـdata نفسها ═══
          بتتنشر مع data.json ⇒ كل الزوار (مش بس متصفح الأدمن)
          يعرفوا إن الصورة دي اتمسحت نهائياً. */
@@ -191,20 +186,7 @@
         data.rev = (parseInt(data.rev, 10) || 0) + 1;
       }
     } catch (e) { /* تجاهل */ }
-    /* ═══ تنظيف manifest من التكرار ═══
-       نفس المسار ممكن يتكرر بعد كل نشر (المحرر بيزوّد المدخل).
-       التكرار بيكبّر الملف وبيصعّب الفحص. */
-    try {
-      if (data && data._images && data._images.length) {
-        var byPath = {};
-        data._images.forEach(function (im) {
-          if (!im || !im.path) return;
-          if (!byPath[im.path]) byPath[im.path] = im;
-          else if (im.dataUrl && !byPath[im.path].dataUrl) byPath[im.path] = im;
-        });
-        data._images = Object.keys(byPath).map(function (k) { return byPath[k]; });
-      }
-    } catch (e) { /* تجاهل */ }
+    /* ═══ مفيش manifest مخزّن — بيتولّد من مجلد images/ ═══ */
     /* بنحفظ الصور المرفوعة في IndexedDB (مساحة مفتوحة)،
        وlocalStorage بياخد البيانات بس — من غير dataUrls.
        ده بيخلي الحفظ مضمون مهما عدد الصور. */
@@ -266,7 +248,6 @@
         images = images.filter(function (x) { return x.path !== im.path; });
         cacheDel(im.path);
         idbDel(im.path);
-        if (data._images) data._images = images.slice();
         try {
           localStorage.setItem(IMGS_KEY, JSON.stringify(images.map(function (x) {
             var c = {}; for (var k in x) if (Object.prototype.hasOwnProperty.call(x, k)) c[k] = x[k];
@@ -305,10 +286,28 @@
       });
   }
 
+  /* ═══ مصدر واحد للحقيقة ═══
+     كل الصور في مجلد images/ — والـmanifest بيتولّد من المسارات
+     المعرّفة في البيانات + الصور المرفوعة من اللوحة.
+     مفيش _images مخزّن في data.json. */
+  function collectImageRefs(o, refs) {
+    if (!o || typeof o !== 'object') return refs;
+    if (Array.isArray(o)) { o.forEach(function (x) { collectImageRefs(x, refs); }); return refs; }
+    Object.keys(o).forEach(function (k) {
+      if ((k === 'img' || k === 'path') && typeof o[k] === 'string' && o[k]) refs[o[k]] = 1;
+      else collectImageRefs(o[k], refs);
+    });
+    return refs;
+  }
+
   function scanImages() {
-    /* قائمة الصور: نبدأ من data._images (المدمج) ونتأكد إن كل الصور
-       المرفوعة (اللي في IMGS_KEY) موجودة — دي الحاملة للـdataUrl. */
-    var list = (data && data._images) ? data._images.slice() : [];
+    /* نجمع كل مسارات الصور المعرّفة في البيانات */
+    var refs = collectImageRefs({
+      menu: data && data.menu, catalog: data && data.catalog, content: data && data.content
+    }, {});
+    var list = Object.keys(refs).map(function (p) {
+      return { path: p, name: p.split('/').pop(), dim: '', w: 0, h: 0 };
+    });
     /* ═══ نستثني الصور المحذوفة (tombstones) ═══
        من غير كده هترجع تاني من الـmanifest بعد كل reload. */
     if (Object.keys(deletedPaths).length) {
@@ -339,15 +338,13 @@
      ده بيحرّر مساحة localStorage وبيخلّي الحفظ مضمون بعدها. */
   function migrateImagesToIdb() {
     if (idbFailed) return;
-    var pending = images.filter(function (im) { return im.dataUrl && im.path && im.path.indexOf('assets/upload/') === 0; });
+    var pending = images.filter(function (im) { return im.dataUrl && im.path && im.path.indexOf('images/upload/') === 0; });
     if (!pending.length) return;
     pending.forEach(function (im) {
       idbPut(im.path, im.dataUrl).then(function () {
         cacheSet(im.path, im.dataUrl);
         delete im.dataUrl;                 /* نشيلها من الذاكرة بعد النقل */
-        if (data && data._images) {
-          data._images.forEach(function (x) { if (x.path === im.path) delete x.dataUrl; });
-        }
+
         saveData(true);                   /* نحفظ النسخة الخفيفة */
       }).catch(function () { /* IndexedDB مش متاح — نخليها زي ما هي */ });
     });
@@ -361,7 +358,7 @@
     ? window.CH.DEAD_RE
     : /sq-professional-overhead|professional-overhead-pizza-isolated/i;
 
-  /* مسار رفع المستخدم (assets/upload/...) — دايماً صالح،
+  /* مسار رفع المستخدم (images/upload/...) — دايماً صالح،
      لأن الصورة بتتخزن كـdataUrl في مصفوفة images مش على السيرفر. */
   function isUserUploadPath(path) {
     if (!path) return false;
@@ -371,15 +368,11 @@
     return images.some(function (im) { return im.path === path && im.dataUrl; });
   }
 
+  /* ═══ مفيش صورة بديلة ثابتة ═══
+     لو القسم مالوش صورة ⇒ يفضل فاضي. مفيش صور ثابتة في الكود،
+     لأن أي مسار ثابت = 404 لما الصورة مش موجودة. */
   function sectionFallbackImg(key) {
-    var map = {
-      pizza: 'assets/webp/section-pizza.webp',
-      syrian: 'assets/webp/section-syrian.webp',
-      pasta: 'assets/webp/section-pasta.webp',
-      sweet_crepe: 'assets/webp/section-crepe.webp',
-      waffle: 'assets/webp/section-waffle.webp'
-    };
-    return map[key] || 'assets/webp/real-بيتزا-مارجريتا.webp';
+    return '';
   }
 
   /* ═══ صورة أمان من الثوابت المولّدة (site.js defaults) ═══
@@ -493,8 +486,8 @@
     }
     if (wanted) return wanted;
 
-    /* 5) آخر حل: صورة القسم (أفضل من مفيش صورة) */
-    return sectionFallbackImg(catKey);
+    /* 5) مفيش صورة ⇒ نرجّع فاضي (مفيش صورة بديلة ثابتة) */
+    return '';
   }
 
   function repairDeadImagePaths() {
@@ -521,11 +514,10 @@
       if (!bad && images.length) {
         /* لو المسار موجود بس مش في الـmanifest ومش dataUrl → مش موجود على السيرفر */
         var known = images.some(function (im) { return im.path === s.img; })
-          || !!(publishedBase && publishedBase._images
-                && publishedBase._images.some(function (im) { return im.path === s.img; }));
+          || /^images\//.test(s.img);
         if (!known && !/^data:image\//.test(s.img)) bad = true;
       }
-      if (bad) { s.img = published || sectionFallbackImg(s.key); fixed++; }
+      if (bad) { s.img = published || ''; fixed++; }
     });
 
     /* 2) catalog الأول — عشان الـmenu ياخد منه المسار الصح */
@@ -563,8 +555,7 @@
         }
         if (!bad && images.length) {
           var known = images.some(function (im) { return im.path === it.img; })
-            || !!(publishedBase && publishedBase._images
-                  && publishedBase._images.some(function (im) { return im.path === it.img; }));
+            || /^images\//.test(it.img);
           if (!known && !/^data:image\//.test(it.img)) bad = true;
         }
         if (bad) { it.img = itemFallbackImg(sec.key, i); fixed++; }
@@ -725,22 +716,9 @@
     // الحقول الجديدة: لو المحفوظ قديم وفاضي → من base
     if (!saved.extras || !Object.keys(saved.extras).length) out.extras = base.extras;
     if (!saved.sizeKeys || !Object.keys(saved.sizeKeys).length) out.sizeKeys = base.sizeKeys;
-    /* الصور: المحفوظ فيه المستخدم (يعني الصور المرفوعة بـ dataUrl) ⇒ ليه الأولوية.
-       غير كده ⇒ من base. */
-    if (saved._images && saved._images.length) {
-      /* ندمج: صور base الناقصة + صور المستخدم (المستخدم ليه الأولوية لنفس المسار) */
-      var mergedImgs = (base._images || []).slice();
-      saved._images.forEach(function (si) {
-        var found = false;
-        for (var mi = 0; mi < mergedImgs.length; mi++) {
-          if (mergedImgs[mi].path === si.path) { mergedImgs[mi] = si; found = true; break; }
-        }
-        if (!found) mergedImgs.push(si);
-      });
-      out._images = mergedImgs;
-    } else {
-      out._images = base._images;
-    }
+    /* الصور: مش بنخزّن manifest في data.json — مصدر الحقيقة مجلد images/.
+       الصور المرفوعة من اللوحة بتتخزّن في IndexedDB + localStorage. */
+    delete out._images;
 
     // لو المحفوظ فيه extras ناقصة (قسم مش موجود) → نكمّل من base
     if (out.extras && base.extras) {
@@ -895,7 +873,6 @@
       if (up) up.onclick = function () {
         pickImageFile(function (rec) {
           images.push(rec);
-          data._images = images.slice();
           data.content.sections[i].img = rec.path;
           markDirty();
           toast('✅ اتحدّثت صورة القسم «' + (data.content.sections[i].title || '') + '»', 'ok');
@@ -917,7 +894,7 @@
     data.content.sections.push({
       key: 'new' + (data.content.sections.length + 1),
       num: String(data.content.sections.length + 1).padStart(2, '0'),
-      title: 'قسم جديد', desc: 'وصف القسم', img: 'assets/webp/real-بيتزا-مارجريتا.webp'
+      title: 'قسم جديد', desc: 'وصف القسم', img: ''
     });
     markDirty(); renderSections();
   };
@@ -1032,7 +1009,7 @@
 
   /* ═══ مصدر عرض الصورة ═══
      الصور المرفوعة بتتخزن كـ dataUrl في مصفوفة images،
-     ومسارها (assets/upload/...) مش موجود على السيرفر ⇒ صورة مكسورة.
+     ومسارها (images/upload/...) مش موجود على السيرفر ⇒ صورة مكسورة.
      فبنرجع dataUrl لو متاح، وإلا المسار العادي. */
   function imgSrc(path) {
     if (!path) return '';
@@ -1042,7 +1019,7 @@
     if (im && im.dataUrl) return im.dataUrl;
     /* الصورة في IndexedDB ⇒ بنجيبها من هناك (best effort) */
     if (cacheGet(path)) return cacheGet(path);
-    if (path.indexOf('assets/upload/') === 0) {
+    if (path.indexOf('images/upload/') === 0) {
       ensureDataUrl(path);
       return '';   /* لسه مش جاهزة — الـhydrate هيملاها */
     }
@@ -1060,7 +1037,7 @@
     if (im && im.dataUrl) { el.src = im.dataUrl; return; }
     if (cacheGet(path)) { el.src = cacheGet(path); return; }
     /* مسار عادي على السيرفر ⇒ نحطه على طول (الصورة موجودة فعلاً) */
-    if (path.indexOf('assets/upload/') !== 0) { el.src = path; return; }
+    if (path.indexOf('images/upload/') !== 0) { el.src = path; return; }
     /* صورة مرفوعة ⇒ جيبها من IndexedDB */
     ensureDataUrl(path).then(function (du) {
       el.src = du || path;
@@ -1185,7 +1162,7 @@
 
   /* لما نرفع صورة للمنتج: نضيفها للقائمة ونختارها */
   function pickUploadedFor(target, dataUrl, name) {
-    var path = 'assets/upload/' + safeUploadName(name);
+    var path = 'images/upload/' + safeUploadName(name);
     images.push({ path: path, name: name, dataUrl: dataUrl, __t: Date.now() });
     idbPut(path, dataUrl).then(function () { cacheSet(path, dataUrl); }).catch(function () {});
     target.value = path;
@@ -1358,7 +1335,7 @@
       var rd = new FileReader();
       rd.onload = function (e) {
         var raw = e.target.result;
-        var path = 'assets/upload/' + String(f.name).replace(/[^\w.\-]/g, '_');
+        var path = 'images/upload/' + String(f.name).replace(/[^\w.\-]/g, '_');
         compressToDataUrl(raw, function (res) {
           var dataUrl = res.dataUrl;
           var w = res.w, h = res.h;
@@ -1793,7 +1770,6 @@
         var i = +b.dataset.imgupI;
         pickImageFile(function (rec) {
           images.push(rec);
-          data._images = images.slice();
           m.items[i].img = rec.path;
           markDirty();
           toast('✅ اتحدّثت صورة المنتج', 'ok');
@@ -2006,7 +1982,7 @@
     if (u.hero) chips.push('<span class="img-chip chip-hero" title="خلفية الصفحة الرئيسية">🖼️ خلفية الرئيسية</span>');
     if (u.secs) chips.push('<span class="img-chip chip-sec" title="بطاقات الأقسام">📁 ' + u.secNames.join('، ') + '</span>');
     if (u.items) chips.push('<span class="img-chip chip-item" title="' + esc(u.itemNames.slice(0, 3).join('، ')) + '">🍽️ ' + u.items + ' صنف</span>');
-    if ((path || '').indexOf('assets/upload/') === 0) chips.push('<span class="img-chip chip-up" title="مرفوعة من الجهاز">📤 مرفوعة</span>');
+    if ((path || '').indexOf('images/upload/') === 0) chips.push('<span class="img-chip chip-up" title="مرفوعة من الجهاز">📤 مرفوعة</span>');
     if (!chips.length) return '';
     return '<span class="img-chips">' + chips.join('') + '</span>';
   }
@@ -2018,14 +1994,7 @@
     if (im.dataUrl) return Math.round(im.dataUrl.length * 0.75 / 1024);
     /* من الـmanifest: بنجمّع أحجام النسخ (400/800/1200) */
     var total = 0;
-    var man = (data && data._images) || [];
-    man.forEach(function (x) {
-      if (!x || !x.path) return;
-      if (x.path === im.path) { if (x.kb) total += x.kb; }
-      else if (x.path.indexOf(im.path.replace(/\.webp$/, '')) === 0) { if (x.kb) total += x.kb; }
-    });
-    if (total) return Math.round(total);
-    return 0;
+    return total;
   }
 
   function fmtKb(kb) {
@@ -2065,16 +2034,16 @@
     var secObj = null;
     (data.menu || []).forEach(function (m) { if (m.key === secKey) secObj = m; });
     /* 1) صورة من نفس القسم موجودة في قائمة الصور (غير مرفوعة) */
-    var secPrefix = 'assets/webp/real-' + (secObj ? (secObj.title || secKey) : '');
+    var secPrefix = 'images/real-' + (secObj ? (secObj.title || secKey) : '');
     var cand = images.filter(function (im) {
-      return im.path && im.path.indexOf('assets/upload/') !== 0
+      return im.path && im.path.indexOf('images/upload/') !== 0
         && !deletingPaths[im.path]
         && im.path.indexOf(secPrefix) === 0;
     });
     if (cand.length) return cand[0].path;
     /* 2) أي صورة منشورة تانية */
     var anyPub = images.filter(function (im) {
-      return im.path && im.path.indexOf('assets/upload/') !== 0 && !deletingPaths[im.path];
+      return im.path && im.path.indexOf('images/upload/') !== 0 && !deletingPaths[im.path];
     });
     if (anyPub.length) return anyPub[0].path;
     return '';
@@ -2136,9 +2105,6 @@
       markDeleted(p, true);
       removed++;
     });
-    if (data && data._images) {
-      data._images = data._images.filter(function (x) { return !x || pathsToDel.indexOf(x.path) === -1; });
-    }
     if (selImg && pathsToDel.indexOf(selImg) !== -1) selImg = null;
     markDirty();
     renderImages();
@@ -2162,7 +2128,7 @@
     if (imgFilterVal === 'item') return u.items > 0;
     if (imgFilterVal === 'sec') return u.secs > 0;
     if (imgFilterVal === 'hero') return u.hero;
-    if (imgFilterVal === 'upload') return (im.path || '').indexOf('assets/upload/') === 0;
+    if (imgFilterVal === 'upload') return (im.path || '').indexOf('images/upload/') === 0;
     if (imgFilterVal === 'unused') return !u.items && !u.secs && !u.hero;
     return true;
   }
@@ -2255,7 +2221,7 @@
       for (var j = 0; j < (secObj.items || []).length; j++) {
         var ip = secObj.items[j].img;
         if (!ip || ip === path) continue;
-        if (ip.indexOf('assets/upload/') === 0) continue;   /* مرفوعة ⇒ مش بديل مناسب */
+        if (ip.indexOf('images/upload/') === 0) continue;   /* مرفوعة ⇒ مش بديل مناسب */
         fallback = ip; break;
       }
     }
@@ -2267,10 +2233,10 @@
       if (secCand.length) fallback = secCand[0].path;
     }
     if (!fallback && !isSectionOnly) {
-      /* صور القسم نفسه: assets/webp/real-<قسم>-*.webp */
-      var secPrefix = 'assets/webp/real-' + (secObj ? (secObj.title || secKey) : '');
+      /* صور القسم نفسه: images/real-<قسم>-*.webp */
+      var secPrefix = 'images/real-' + (secObj ? (secObj.title || secKey) : '');
       var cand = images.filter(function (im) {
-        return im.path && im.path.indexOf('assets/upload/') !== 0
+        return im.path && im.path.indexOf('images/upload/') !== 0
           && im.path !== path
           && im.path.indexOf(secPrefix) === 0;
       });
@@ -2279,7 +2245,7 @@
     /* 3) أي صورة منشورة (غير مرفوعة) من الـmanifest */
     if (!fallback) {
       var anyPub = images.filter(function (im) {
-        return im.path && im.path.indexOf('assets/upload/') !== 0 && im.path !== path;
+        return im.path && im.path.indexOf('images/upload/') !== 0 && im.path !== path;
       });
       if (anyPub.length) fallback = anyPub[0].path;
     }
@@ -2290,7 +2256,7 @@
         if (!pm.items) continue;
         for (var n = 0; n < pm.items.length; n++) {
           var pp = pm.items[n].img;
-          if (pp && pp !== path && pp.indexOf('assets/upload/') !== 0) { fallback = pp; break; }
+          if (pp && pp !== path && pp.indexOf('images/upload/') !== 0) { fallback = pp; break; }
         }
         if (fallback) break;
       }
@@ -2535,10 +2501,9 @@
           : (w && w < 400 ? '⚠️ العرض صغير — يفضل 400 بكسل على الأقل'
           : (w && w > 1600 ? '⚠️ العرض كبير — يفضل أقل من 1200 بكسل'
           : '✅ حجم مناسب'));
-        var path = 'assets/upload/' + safeUploadName(file.name);
+        var path = 'images/upload/' + safeUploadName(file.name);
         var finish = function () {
           images.push({ path: path, name: file.name, dim: w && h ? (w + '×' + h) : '', w: w, h: h, dataUrl: res.dataUrl, __t: Date.now() });
-          data._images = images.slice();
           selImg = path;
           markDirty();
           $('#upPreview').hidden = false;
@@ -2673,10 +2638,9 @@
     var heroBox = '';
     try {
       var h = (data.content && data.content.hero) || {};
-      /* لو مفيش صورة خلفية متسجّلة ⇒ نستخدم الافتراضية
-         (كانت مثبّتة في CSS فالموقع بيشتغل برضه) */
-      var hImg = h.img || 'assets/webp/hero-pizza.webp';
-      if (h.img !== hImg) { data.content.hero = h; h.img = hImg; }
+      /* مفيش صورة خلفية ⇒ يفضل فاضي (مفيش مسار ثابت = مفيش 404) */
+      var hImg = h.img || '';
+      if (!h.img) h.img = '';
       var hSrc = hImg ? imgSrc(hImg) : '';
       heroBox =
         '<div class="ce-group"><h4>🖼️ صورة خلفية الرئيسية (Hero)</h4>' +
@@ -2686,7 +2650,7 @@
               (hSrc ? '' : '<span>مفيش صورة</span>') +
             '</div>' +
             '<div class="hero-img-acts">' +
-              '<input class="inp sm" id="heroImgPath" value="' + esc(hImg) + '" placeholder="assets/webp/hero-pizza.webp">' +
+              '<input class="inp sm" id="heroImgPath" value="' + esc(hImg) + '" placeholder="images/اسم-الصورة.webp">' +
               '<button class="btn ghost sm" id="heroImgPick" title="اختار صورة من معرض الصور">🖼️ اختر</button>' +
               '<button class="btn ghost sm" id="heroImgUp" title="ارفع صورة من جهازك">📤 ارفع</button>' +
               '<button class="btn danger ghost sm" id="heroImgClear" title="شيل صورة الخلفية">🗑️</button>' +
@@ -2740,7 +2704,6 @@
     if (hUp) hUp.onclick = function () {
       pickImageFile(function (rec) {
         images.push(rec);
-        data._images = images.slice();
         setHeroImg(rec.path);
         toast('✅ اتحدّثت خلفية الرئيسية', 'ok');
       });
