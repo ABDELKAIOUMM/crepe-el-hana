@@ -462,12 +462,16 @@ function addAnotherItem(){
   location.href=`category.html?cat=${encodeURIComponent(currentCat)}`;
 }
 
+/* ═══ «افتح السلة وكمّل الطلب» ═══
+   مبعتش على واتساب مباشرة — بنضيف الصنف للسلة وبنفتح السلة.
+   الـواتساب بيحصل مرة واحدة بس من جوّه السلة بعد ما يتأكد العميل. */
 function sendOrder(){
+  const item=collectProductOrder();
   if(window.WAOrder&&window.WAOrder.add){
-    const item=collectProductOrder();
-    window.WAOrder.add(item);
-    return;
+    window.WAOrder.add(item,{silent:true});
+    if(window.WAOrder.open){ window.WAOrder.open(); return; }
   }
+  /* احتياطي: لو مفيش سلة، نفتح واتساب بالرسالة (زي الأول) */
   const s=document.querySelector('input[name=size]:checked');
   const ex=[...document.querySelectorAll('#extras input:checked')].map(x=>x.value);
   const message=`أهلاً، عايز أطلب:\n\n🍽️ الأكلة: ${currentProduct.name}\n📏 الحجم / الاختيار: ${s.value}\n➕ الإضافات: ${ex.length?ex.join('، '):'من غير إضافات'}\n🔢 الكمية: ${qty}\n📝 ملاحظات: ${notes.value||'مفيش'}\n💰 الإجمالي: ${total.textContent}`;

@@ -46,8 +46,8 @@
         <div class="wa-head">
           <span class="wa-head-icon">🛒</span>
           <div>
-            <h3 id="waTitle">إكمال الطلب</h3>
-            <p>بص على أكلتك واكتب بياناتك عشان نبعتها</p>
+            <h3 id="waTitle">سلة الطلب</h3>
+            <p>راجع أكلتك واكتب بياناتك — وبعدين ابعت الطلب على واتساب</p>
           </div>
         </div>
 
@@ -86,7 +86,7 @@
         </button>
 
         <button class="wa-continue" type="button" id="waContinue">+ ضيف أكلة تانية</button>
-        <p class="wa-hint">لما تدوس «ابعت» هيتحل واتساب برسالة الطلب جاهزة تتبعت — مش محتاج رقمك، هنكلمك عليه</p>
+        <p class="wa-hint">الطلب كله بيمشي من هنا — لما تدوس «ابعت» هيتحل واتساب برسالة الطلب جاهزة تتبعت، ومش محتاج رقمك، هنكلمك عليه</p>
 
         <!-- ═══ نافذة تعديل صنف ═══ -->
         <div class="wa-edit" id="waEdit" aria-hidden="true">
@@ -152,11 +152,11 @@
     bar = document.createElement('button');
     bar.type = 'button';
     bar.className = 'wa-cartbar';
-    bar.setAttribute('aria-label', 'إكمال الطلب');
+    bar.setAttribute('aria-label', 'افتح سلة الطلب');
     bar.innerHTML = `
       <span class="wa-cartbar-icon">🛒</span>
       <span class="wa-cartbar-text"><b id="waBarCount">0 أكلات</b><em id="waBarTotal">0 ج.م</em></span>
-      <span class="wa-cartbar-cta">إكمال الطلب ◀</span>`;
+      <span class="wa-cartbar-cta">افتح السلة ◀</span>`;
     bar.addEventListener('click', openModal);
     document.body.appendChild(bar);
     return bar;
@@ -705,20 +705,18 @@
     btn.type = 'button';
     btn.id = 'waOrderFab';
     btn.className = 'wa-orderfab';
-    btn.setAttribute('aria-label', 'اطلب دلوقتي على واتساب');
+    btn.setAttribute('aria-label', 'افتح سلة الطلب');
     btn.innerHTML =
       '<span class="wa-orderfab-icon" aria-hidden="true">' +
-        '<svg viewBox="0 0 24 24" width="21" height="21"><path fill="currentColor" d="M17.5 14.4c-.3-.2-1.7-.9-2-1-.3-.1-.5-.1-.7.2s-.8 1-.9 1.2c-.2.2-.3.2-.6.1-1.7-.9-2.8-1.6-3.9-3.5-.3-.5.3-.5.8-1.5.1-.2 0-.4 0-.5s-.7-1.6-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg>' +
+        '<svg viewBox="0 0 24 24" width="21" height="21"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2h3l2.7 12.4A2 2 0 0 0 8.7 16H19a2 2 0 0 0 2-1.6L23 6H6.2l-.6-3H1zm6 6h13.2l-1.4 6H8.4L7.2 8z"/></svg>' +
       '</span>' +
-      '<span class="wa-orderfab-text"><b>اطلب دلوقتي</b><em>على واتساب</em></span>';
+      '<span class="wa-orderfab-text"><b>سلة الطلب</b><em>كمّل طلبك</em></span>';
 
     btn.addEventListener('click', function () {
-      /* لو السلة فيها أكل → نفتح السلة (عشان يراجع ويكمّل).
-         لو فاضية → نبعث رسالة ترحيب على واتساب على طول. */
-      if (cart.length) { openModal(); return; }
-      const name = (typeof restaurant !== 'undefined' && restaurant.name) || 'كريب الهنا';
-      const msg = `أهلاً 👋\nعايز أطلب من ${name}\n\nمن فضلك ابعتلي الأصناف المتاحة وأسعارها.`;
-      window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      /* دلوقتي: أي حالة ⇒ نفتح السلة (مش واتساب مباشر).
+         السلة هي المسار الوحيد لإرسال الطلب — الواتساب بيحصل
+         من جوّهها بعد ما العميل يتأكد من الطلب. */
+      openModal();
     });
 
     document.body.appendChild(btn);
