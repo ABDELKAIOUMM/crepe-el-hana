@@ -111,17 +111,12 @@
     var d = JSON.parse(JSON.stringify(data || {}));
     var del = deleted || {};
 
-    /* ═══ لائحة المحذوفات المنشورة (server-side) ═══
-       لازم تكون في data.json المنشور — عشان كل الزوار (مش بس متصفح
-       الأدمن) يعرفوا إن الصورة دي اتمسحت نهائياً وما يرجعوش يطلّعوها.
-       من غيرها: الزائر الجديد هيشوف الصورة القديمة في الثوابت المولّدة
-       أو في الكاش بتاعه. */
-    var publishedDel = d._deletedImages && typeof d._deletedImages === 'object' ? d._deletedImages : {};
-    Object.keys(del).forEach(function (p) {
-      if (!p) return;
-      publishedDel[p] = Date.now ? 1 : 1;
-    });
-    d._deletedImages = publishedDel;
+    /* ═══ البنية الجديدة: مفيش لائحة محذوفات في data.json ═══
+       كل صور الموقع في مجلد images/ ومسارها واحد في البيانات.
+       الحذف بيتم بالكامل (من المتصفح ومن ملفات GitHub) — فمفيش
+       حاجة لetchزن قائمة صور محذوفة. */
+    d._deletedImages = undefined;
+    delete d._deletedImages;
 
     /* ═══════════ أمان: لائحة المحذوفات ═══════════
        لائحة المحذوفات (tombstones) محلية للمتصفح ده. لو المستخدم

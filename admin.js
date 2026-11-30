@@ -162,13 +162,12 @@
       if (data.content && data.content.hero && data.content.hero.img && isDel(data.content.hero.img)) {
         data.content.hero.img = '';
       }
-      /* الـmanifest بيتولّد من مجلد images/ — مش بنخزّنه في data.json */
-      /* ═══ لائحة المحذوفات في الـdata نفسها ═══
-         بتتنشر مع data.json ⇒ كل الزوار (مش بس متصفح الأدمن)
-         يعرفوا إن الصورة دي اتمسحت نهائياً. */
-      var dd = data._deletedImages && typeof data._deletedImages === 'object' ? data._deletedImages : {};
-      Object.keys(deletedPaths).forEach(function (k) { dd[k] = 1; });
-      data._deletedImages = dd;
+      /* ═══ البنية الجديدة: مفيش manifest ولا لائحة محذوفات ═══
+         كل صور الموقع في مجلد images/ ومسارها واحد في البيانات.
+         الحذف بيشيل الصورة من المراجع ومن الملفات على GitHub — فمفيش
+         حاجة لتخزين قائمة صور محذوفة. */
+      delete data._images;
+      delete data._deletedImages;
     } catch (e) { /* تجاهل */ }
     /* نزامن catalog مع menu الأول (عشان الملف المنشور متسق) */
     try { syncCatalogFromMenu(); } catch (e) { /* تجاهل */ }
