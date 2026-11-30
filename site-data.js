@@ -242,13 +242,10 @@
      بدون ده، أي صورة يتغيّر مسارها بتفضل مكسورة عنده. */
   var DEAD_RE = CH.DEAD_RE || /sq-professional-overhead|professional-overhead-pizza-isolated/i;
 
-  var SEC_FALLBACK = CH.SEC_FALLBACK || {
-    pizza: 'assets/webp/section-pizza.webp',
-    syrian: 'assets/webp/section-syrian.webp',
-    pasta: 'assets/webp/section-pasta.webp',
-    sweet_crepe: 'assets/webp/section-crepe.webp',
-    waffle: 'assets/webp/section-waffle.webp'
-  };
+  /* ═══ مفيش صورة بديلة ثابتة ═══
+     أي مسار ثابت = 404 لما الصورة مش موجودة.
+     لو مفيش صورة ⇒ يفضل فاضي. */
+  var SEC_FALLBACK = CH.SEC_FALLBACK || {};
 
   /* ══════════════════════════════════════════════════════════
      مُحلّل الأسماء القديمة → الجديدة
@@ -260,7 +257,7 @@
   function buildRenameMap(base, userImages) {
     var map = {};
     var all = [];
-    if (base && base._images) all = all.concat(base._images);
+    if (base && base._images) all = all.concat(base._images);  /* توافق قديم */
     if (userImages) all = all.concat(userImages);
     var byStem = {};
     all.forEach(function (im) {
@@ -333,11 +330,11 @@
     (userImages || []).forEach(function (im) {
       if (im && im.path && im.dataUrl) userPaths[im.path] = 1;
     });
-    /* ═══ أي مسار assets/upload/ صالح دايماً ═══
+    /* ═══ أي مسار images/upload/ صالح دايماً ═══
        (الصورة موجودة في IndexedDB عند الزائر، أو مرفوعة على السيرفر بعد النشر) */
     if (userImages && userImages.length) {
       userImages.forEach(function (im) {
-        if (im && im.path && im.path.indexOf('assets/upload/') === 0) userPaths[im.path] = 1;
+        if (im && im.path && im.path.indexOf('images/upload/') === 0) userPaths[im.path] = 1;
       });
     }
 
@@ -346,9 +343,9 @@
     function isDead(path) {
       if (!path) return true;
       if (/^data:image\//.test(path)) return false;
-      /* الصور المرفوعة (assets/upload/...) ⇒ دايماً صالحة
+      /* الصور المرفوعة (images/upload/...) ⇒ دايماً صالحة
          (بتتخزن في IndexedDB عند العميل) */
-      if (CH.isUploadPath ? CH.isUploadPath(path) : path.indexOf('assets/upload/') === 0) return false;
+      if (CH.isUploadPath ? CH.isUploadPath(path) : path.indexOf('images/upload/') === 0) return false;
       if (userPaths[path]) return false;
       if (DEAD_RE.test(path)) return true;
       if (validPaths) return !validPaths[path];
@@ -367,7 +364,7 @@
       content.sections.forEach(function (s) {
         var isUserUpload = /^data:image\//.test(s.img || '')
           || userPaths[s.img || '']
-          || (CH.isUploadPath ? CH.isUploadPath(s.img || '') : (s.img || '').indexOf('assets/upload/') === 0);
+          || (CH.isUploadPath ? CH.isUploadPath(s.img || '') : (s.img || '').indexOf('images/upload/') === 0);
         var published = baseSec[s.key];
         if (published && !isUserUpload && s.img !== published && !isDead(s.img)) {
           /* قيمة محفوظة من نسخة أقدم — نرجّعها للمنشور */
@@ -375,17 +372,16 @@
           return;
         }
         if (isDead(s.img)) {
-          s.img = published || SEC_FALLBACK[s.key] || SEC_FALLBACK.pizza; fixed++;
+          s.img = published || ''; fixed++;
         }
       });
     }
     /* ═══ صورة خلفية الرئيسية (content.hero.img) ═══
-       لو المسار-dead ⇒ نرجّع للمنشور أو للافتراضي.
-       (كانت مثبّتة في CSS ⇒ لو اتمسحت من اللوحة كانت هت-transfer 404) */
+       لو المسار-dead ⇒ نرجّع للمنشور، ومفيش بديل ثابت (مفيش 404). */
     if (content && content.hero) {
       var hPub = (base && base.content && base.content.hero && base.content.hero.img) || '';
       if (!content.hero.img || isDead(content.hero.img)) {
-        content.hero.img = hPub || 'assets/webp/hero-pizza.webp';
+        content.hero.img = hPub || '';
         fixed++;
       }
     }
@@ -421,7 +417,7 @@
             ci.img = (ms && ms.items && ms.items[i] && ms.items[i].img && !isDead(ms.items[i].img))
               ? ms.items[i].img
               : (bs && bs.items && bs.items[i] && bs.items[i].img)
-              || SEC_FALLBACK[ck] || SEC_FALLBACK.pizza;
+              || '';
             fixed++;
           }
         });
@@ -443,7 +439,7 @@
             it.img = (cs && cs.items && cs.items[i] && cs.items[i].img && !isDead(cs.items[i].img))
               ? cs.items[i].img
               : (bs && bs.items && bs.items[i] && bs.items[i].img)
-              || SEC_FALLBACK[sec.key] || SEC_FALLBACK.pizza;
+              || '';
             fixed++;
           }
         });
@@ -456,6 +452,63 @@
      الصور المرفوعة من اللوحة بتتخزن في IndexedDB (مش في localStorage).
      الموقع لازم يجيبها من هناك ويضيفها للـmanifest كـdataUrl،
      وإلا مش هيعرف يعرضها (المسار fake على السيرفر ⇒ 404). */
+
+  /* ══════════════════════════════════════════════════════════
+     بناء قائمة الصور من مجلد images/ — مصدر واحد للحقيقة
+     ──────────────────────────────────────────────────────────
+     كان الـmanifest (_images) متخزّن جوّه data.json (271 سطر).
+     دلوقتي بيتبني أوتوماتيك من محتويات مجلد images/.
+     مفيش تكرار، مفيش نسخ بمقاسات، مفيش مصدرين.
+     ══════════════════════════════════════════════════════════ */
+  var IMAGES_DIR = 'images/';
+
+  function buildManifestFromImages() {
+    var man = [];
+    try {
+      /* نجمع كل المسارات المعرّفة في البيانات (item.img / section.img / hero.img) */
+      var refs = {};
+      function collect(o) {
+        if (!o || typeof o !== 'object') return;
+        if (Array.isArray(o)) { o.forEach(collect); return; }
+        Object.keys(o).forEach(function (k) {
+          if ((k === 'img' || k === 'path') && typeof o[k] === 'string' && o[k]) refs[o[k]] = 1;
+          else collect(o[k]);
+        });
+      }
+      collect(window.__MENU_OVERRIDE);
+      collect(window.__CATALOG_OVERRIDE);
+      collect(window.__CONTENT_OVERRIDE);
+
+      /* الصور المرفوعة من اللوحة (dataUrl في IndexedDB) */
+      Object.keys(refs).forEach(function (path) {
+        man.push({ path: path, name: path.split('/').pop(), dim: '', w: 0, h: 0 });
+      });
+    } catch (e) { /* تجاهل */ }
+    return man;
+  }
+
+  /* خريطة مسار → dataUrl من IndexedDB (للصور المرفوعة) */
+  function manifestWithUploads(cb) {
+    var man = buildManifestFromImages();
+    window.__IMAGES_MANIFEST = man;
+    if (!CH.loadUploadedImages) { cb && cb(man); return; }
+    CH.loadUploadedImages(function (list) {
+      if (list && list.length) {
+        var byPath = {};
+        man.forEach(function (im) { if (im && im.path) byPath[im.path] = im; });
+        list.forEach(function (u) {
+          if (byPath[u.path]) {
+            byPath[u.path].dataUrl = u.dataUrl;
+          } else {
+            man.push({ path: u.path, name: u.path.split('/').pop(), dataUrl: u.dataUrl, dim: '', w: 0, h: 0 });
+          }
+        });
+        window.__IMAGES_MANIFEST = man;
+      }
+      cb && cb(man);
+    });
+  }
+
   function injectUploadedImages(cb) {
     if (!CH.loadUploadedImages) { cb && cb(); return; }
     CH.loadUploadedImages(function (list) {
@@ -592,14 +645,27 @@
       if (ttl) ttl.textContent = s.title || ttl.textContent;
       if (dsc) dsc.textContent = s.desc || dsc.textContent;
       var im = card.querySelector('img');
+      /* ═══ مفيش صورة ⇒ مفيش src ⇒ مفيش 404 ═══
+         الصورة بتيجي من البيانات (صنف/قسم) — مصدر واحد.
+         لو مفيش صورة ⇒ نشيل الـsrc خلاص (مش صورة بديلة). */
+      if (im && !s.img) {
+        im.removeAttribute('src');
+        im.removeAttribute('srcset');
+        im.removeAttribute('data-prev-img');
+        im.style.visibility = 'hidden';
+        var noImgHolder = im.parentElement;
+        if (noImgHolder && !noImgHolder.querySelector('.cat-fallback')) {
+          var noImgFb = document.createElement('span');
+          noImgFb.className = 'cat-fallback';
+          noImgFb.setAttribute('aria-hidden', 'true');
+          noImgFb.textContent = '🍽️';
+          noImgHolder.appendChild(noImgFb);
+        }
+      }
       if (im && s.img) {
         /* لو الصورة اترفعت من اللوحة → بتكون dataUrl في الـmanifest.
            لازم نمرّرها من imageSrc() عشان تظهر، وإلا الـpath بيطلع 404. */
         var src = (typeof imageSrc === 'function') ? imageSrc(s.img) : s.img;
-        /* نحفظ الصورة الأصلية من الـHTML كشبكة أمان */
-        if (!im.getAttribute('data-fallback-src')) {
-          im.setAttribute('data-fallback-src', im.getAttribute('src') || '');
-        }
         if (im.getAttribute('src') !== src) im.setAttribute('src', src);
         /* ⚠️ ما نشيلش الـsrcset! ═══
            كان السطر القديم `im.removeAttribute('srcset')` ⇒ المتصفح
@@ -771,7 +837,7 @@
           window.__CATALOG_OVERRIDE = buildCatalogFromMenu(base.menu, base.catalog, null);
           window.__SIZEKEYS_OVERRIDE = base.sizeKeys;
           window.__EXTRAS_OVERRIDE = base.extras;
-          window.__IMAGES_MANIFEST = base._images;
+          manifestWithUploads(function(){ window.__reapplyData && window.__reapplyData(); });
           /* ═══ نكتب النسخة المنشورة في localStorage بالـrev الجديد ═══
              عشان المرة الجاية المقارنة تعرف إننا محدّثين. */
           try{
@@ -899,8 +965,7 @@
           ? saved.sizeKeys : base.sizeKeys;
         window.__EXTRAS_OVERRIDE = (saved.extras && Object.keys(saved.extras).length)
           ? saved.extras : base.extras;
-        window.__IMAGES_MANIFEST = (saved._images && saved._images.length)
-          ? saved._images : base._images;
+        manifestWithUploads(function(){ window.__reapplyData && window.__reapplyData(); });
 
         /* ═══ الصور المرفوعة من IndexedDB → نضيفها للـmanifest ═══ */
         injectUploadedImages(function () {
@@ -963,7 +1028,7 @@
         }
         if (saved.sizeKeys) window.__SIZEKEYS_OVERRIDE = saved.sizeKeys;
         if (saved.extras) window.__EXTRAS_OVERRIDE = saved.extras;
-        if (saved._images) window.__IMAGES_MANIFEST = saved._images;
+        manifestWithUploads(function(){ window.__reapplyData && window.__reapplyData(); });
         repairDeadPaths(window.__MENU_OVERRIDE, window.__CONTENT_OVERRIDE, window.__CATALOG_OVERRIDE, null, window.__IMAGES_MANIFEST);
         applyContent(window.__CONTENT_OVERRIDE);
         if (typeof window.markDataReady === 'function') window.markDataReady('local');
@@ -986,7 +1051,7 @@
         window.__CATALOG_OVERRIDE = buildCatalogFromMenu(window.__MENU_OVERRIDE, d.catalog, null);
         window.__SIZEKEYS_OVERRIDE = d.sizeKeys;
         window.__EXTRAS_OVERRIDE = d.extras;
-        window.__IMAGES_MANIFEST = d._images;
+        manifestWithUploads(function(){ window.__reapplyData && window.__reapplyData(); });
         /* ═══ الصور المرفوعة من IndexedDB (لو موجودة على الجهاز) ═══ */
         injectUploadedImages(function () {
           applyContent(d.content);

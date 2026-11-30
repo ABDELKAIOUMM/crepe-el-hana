@@ -6,7 +6,7 @@
 
    الطريقة: GitHub REST API
      1) نجيب الـsha الحالي للملف من الـrepo
-     2) نرفع data.json + الصور المرفوعة (assets/upload/*)
+     2) نرفع data.json + الصور المرفوعة (images/upload/*)
      3) commit على gh-pages
 
    التوكن: من GitHub → Settings → Developer settings → Personal access
@@ -100,7 +100,7 @@
 
   /* ═══════════ نجمع الحزم المطلوب نشرها ═══════════
      - data.json: بيانات الموقع بعد التعديلات
-     - assets/upload/*: الصور المرفوعة (base64 من IndexedDB) */
+     - images/upload/*: الصور المرفوعة (base64 من IndexedDB) */
   function collectPayload(CH, data, deleted) {
     var files = [];
 
@@ -153,62 +153,10 @@
       if (p && !stillUsed[p]) effDel[p] = 1;
     });
 
-    /* ═══ شبكة أمان: صنف بلا صورة ⇒ بندوّر له على صورة مناسبة ═══
-       (من الـmanifest المنشور). الهدف: ما ينشرش صنف فاضي لما متاح صورة ليه.
-       مهم: بنتجنّب صور الأقسام (section-*.webp) لأنها صورة القسم مش المنتج. */
-    var manPaths = (d._images || []).map(function (im) { return im && im.path; }).filter(Boolean);
-    var realByName = {};
-    manPaths.forEach(function (p) {
-      var stem = p.replace(/\.[a-z0-9]+$/i, '');
-      if (/-[0-9]+$/.test(stem)) stem = stem.replace(/-[0-9]+$/, '');
-      if (stem.indexOf('real-') === 0) realByName[stem] = p;
-    });
-    var bySection = {};
-    manPaths.forEach(function (p) {
-      var m = p.match(/^assets\/webp\/real-(.+?)-[^/]*\.webp$/);
-      if (m) {
-        var sec = m[1];
-        if (!/-\d+$/.test(sec)) {
-          (bySection[sec] = bySection[sec] || []).push(p);
-        }
-      }
-    });
-    (d.menu || []).forEach(function (sec) {
-      var secTitle = sec.title || sec.key;
-      var pool = bySection[secTitle] || [];
-      (sec.items || []).forEach(function (it, i) {
-        if (it.img) return;
-        var stem = 'real-' + it.name;
-        if (realByName[stem]) { it.img = realByName[stem]; return; }
-        if (pool.length) it.img = pool[i % pool.length];
-      });
-    });
-
-    if (d._images && d._images.length) {
-      var byPath = {};
-      d._images.forEach(function (im) {
-        if (!im || !im.path) return;
-        if (effDel[im.path]) return;               /* ═══ محذوفة فعلاً — متنشرهاش ═══ */
-        if (!byPath[im.path]) byPath[im.path] = im;
-      });
-      d._images = Object.keys(byPath).map(function (k) { return byPath[k]; });
-
-      /* ══════════════════════════════════════════════════════════
-         🗜️ شيل الـdataUrl (base64) من الـmanifest المنشور!
-         ──────────────────────────────────────────────────────────
-         الصور المرفوعة موجودة كملفات حقيقية في assets/upload/ وبيتم
-         تحميلها من السيرفر مباشرة. لكن الـdataUrl كان بيتنشر جوّه
-         data.json ⇒ 3.5 ميجا base64 بتتحمّل مع كل زيارة!
-
-         ده كان السبب الرئيسي في بطء الموقع (data.json = 2.7 ميجا).
-
-         ملاحظة: بنخلي المسار والاسم والأبعاد — دي كل اللي محتاجه الموقع.
-         الـdataUrl بيفضل في IndexedDB بتاع المتصفح (للشغل في اللوحة).
-         ══════════════════════════════════════════════════════════ */
-      d._images.forEach(function (im) {
-        if (im && im.dataUrl) delete im.dataUrl;
-      });
-    }
+    /* ═══ مفيش manifest في data.json ═══
+       كل الصور في مجلد images/ والـmanifest بيتولّد وقت التشغيل.
+       بنشيل أي _images قديمة من النسخة المنشورة. */
+    delete d._images;
 
     /* ═══ نشيل الصور المحذوفة من أصناف ومن الأقسام ═══
        (لو فضلت تشير لصورة محذوفة، الزائر هيشوف صورة مكسورة) */
@@ -315,7 +263,7 @@
       /* ═══ حذف الصور المحذوفة من الـrepo فعلاً ═══
          (ده اللي بيفضّي مساحة GitHub — مجرد شيلها من الـmanifest مش كفاية) */
       /* ═══ الحذف النهائي: أي صورة اتمسحت من اللوحة ═══
-         - من كل المجلدات (assets/upload/ و assets/webp/ و غيرها)
+         - من كل المجلدات (images/upload/ و images/ و غيرها)
          - مع نسخ الأحجام (-400/-800/-1200)
          - بشرط إنها ما بقاش مستخدمة في أي صنف/قسم/خلفية
          (القاعدة الذهبية: ما نمحوش صورة لسه مستخدمة) */
@@ -340,13 +288,7 @@
         /* نشيل كل المسارات اللي بتشير لنفس الصورة (نسخ الأحجام) */
         return !usedHere[p] && !usedHere[baseOf(p)];
       });
-      /* نوسّع بالنسخ الأحجام لنفس الصورة */
-      var fam = {};
-      delPaths.forEach(function (p) { fam[baseOf(p)] = 1; });
-      var manifestPaths = (data._images || []).map(function (im) { return im && im.path; }).filter(Boolean);
-      manifestPaths.forEach(function (p) {
-        if (fam[baseOf(p)] && delPaths.indexOf(p) === -1 && !usedHere[p]) delPaths.push(p);
-      });
+      /* كل صورة ملف واحد — مفيش نسخ أحجام نوسّع بيها */
       var delChain = Promise.resolve();
       var delDone = 0;
       delPaths.forEach(function (p) {
