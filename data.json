@@ -28,7 +28,7 @@
           "id": "pizza-بيتزا-مارجريتا",
           "name": "بيتزا مارجريتا",
           "desc": "مكونات طازجة، موزاريلا وصوص طماطم غني.",
-          "img": "",
+          "img": "images/upload/pngwing.com__1_.png",
           "small": 80,
           "medium": 90,
           "large": 135,
@@ -788,7 +788,7 @@
           "id": "pizza-بيتزا-مارجريتا",
           "name": "بيتزا مارجريتا",
           "price": 80,
-          "img": "",
+          "img": "images/upload/pngwing.com__1_.png",
           "tag": "مميز",
           "desc": "مكونات طازجة، موزاريلا وصوص طماطم غني.",
           "menuKey": "pizza"
