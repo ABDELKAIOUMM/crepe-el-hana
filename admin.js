@@ -266,9 +266,26 @@
     el.textContent = s === 'dirty' ? '● فيه تعديلات' : (s === 'saved' ? '● محفوظ' : '● محفوظ');
   }
 
+  /* ═══ حفظ تلقائي مؤجّل ═══
+     ⚠️ المشكلة القديمة: markDirty() كان بيغير الفلاج بس.
+     فلو المستخدم رفع صورة وبعدين عمل refresh (أو فتح اللوحة تاني)
+     ⇒ التعديل ضاع وlocalStorage فضل فاضي ⇒ الصورة مرتبطةش بالمصنف.
+     الحل: كل تعديل بيتحفظ تلقائياً بعد لحظة (debounce).
+     الحفظات المتقاربة بتتجمّع في حفظ واحد. */
+  var autoSaveTimer = null;
   function markDirty() {
     dirty = true;
     setSaveState('dirty');
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(function () {
+      autoSaveTimer = null;
+      try { saveData(true); } catch (e) { /* تجاهل */ }
+    }, 700);
+  }
+  /* حفظ فوري (بلا انتظار) — بنستخدمو بعد كل عملية رفع/حذف صورة */
+  function flushSave() {
+    if (autoSaveTimer) { clearTimeout(autoSaveTimer); autoSaveTimer = null; }
+    try { saveData(true); } catch (e) { /* تجاهل */ }
   }
 
   /* ═══════════ 2) تحميل من data.json (أول مرة) ═══════════ */
@@ -329,6 +346,35 @@
       });
     } catch (e) { /* تجاهل */ }
     images = list;
+    /* ═══ صور المستخدم المرفوعة من IndexedDB ═══
+       ⚠️ لازم نجيبها كمان: لو مرجع الصورة اتمسح من البيانات
+       (أو الحفظ فشلت)، الصورة كانت بتفضل موجودة في IndexedDB
+       بس بتت孤儿 ⇒ ومش بترفع مع النشر.
+       بنجيبها دايماً ⇒ نشر.next بيبعتها والمصنف يقدر يستخدمها. */
+    try {
+      if (window.CH && CH.loadUploadedImages) {
+        CH.loadUploadedImages(function (upList) {
+          (upList || []).forEach(function (u) {
+            if (!u || !u.path) return;
+            if (deletedPaths[u.path]) return;
+            var found = false;
+            for (var i = 0; i < images.length; i++) {
+              if (images[i].path === u.path) {
+                if (!images[i].dataUrl) images[i].dataUrl = u.dataUrl;
+                found = true; break;
+              }
+            }
+            if (!found) {
+              images.push({
+                path: u.path, name: u.path.split('/').pop(),
+                dataUrl: u.dataUrl, dim: '', w: 0, h: 0
+              });
+            }
+          });
+          renderImages();
+        });
+      }
+    } catch (e) { /* تجاهل */ }
     repairDeadImagePaths();
     migrateImagesToIdb();
   }
@@ -362,9 +408,14 @@
   function isUserUploadPath(path) {
     if (!path) return false;
     if (/^data:image\//.test(path)) return true;
+    /* ⚠️ مسار الرفع من اللوحة: images/upload/...
+       كان ناقص! ⇒ مسار صورة PNG مرفوعة كان بيتعامل معاه كأنه
+       "صورة ميتة" ⇒دور الإصلاح كان بيمسحه من المصنف.
+       ده كان السبب إن صورة المنتج المرفوعة مش بتظهر في الموقع. */
+    if (/^images\/upload\//.test(path)) return true;
     if (/^assets\/upload\//.test(path)) return true;
     if (window.CH && window.CH.cacheGet && window.CH.cacheGet(path)) return true;
-    return images.some(function (im) { return im.path === path && im.dataUrl; });
+    return images.some(function (im) { return im.path === path; });
   }
 
   /* ═══ مفيش صورة بديلة ثابتة ═══
@@ -874,6 +925,7 @@
           images.push(rec);
           data.content.sections[i].img = rec.path;
           markDirty();
+          flushSave();   /* حفظ فوري */
           toast('✅ اتحدّثت صورة القسم «' + (data.content.sections[i].title || '') + '»', 'ok');
           renderSections();
         });
@@ -1786,6 +1838,9 @@
           images.push(rec);
           m.items[i].img = rec.path;
           markDirty();
+          /* ⚠️ حفظ فوري — الرفع عملية مهمة:
+             لو ما حفظناش، أي refresh بين الرفع والنشر بيمسح الربط. */
+          flushSave();
           toast('✅ اتحدّثت صورة المنتج', 'ok');
           renderMenu();
         });
@@ -2719,6 +2774,7 @@
       pickImageFile(function (rec) {
         images.push(rec);
         setHeroImg(rec.path);
+        flushSave();   /* حفظ فوري */
         toast('✅ اتحدّثت خلفية الرئيسية', 'ok');
       });
     };
@@ -2956,7 +3012,12 @@
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveData(); }
   });
   window.addEventListener('beforeunload', function (e) {
-    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    /* ⚠️ حفظ أخير قبل المغادرة — عشان أي تعديل (خصوصاً صورة مرفوعة)
+       ما يضيعش لو المستخدم قفل الصفحة قبل ما الحفظ التلقائي يشتغل. */
+    if (dirty) {
+      try { flushSave(); } catch (err) { /* تجاهل */ }
+      if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    }
   });
 
   initLogin();
