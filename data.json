@@ -28,7 +28,7 @@
           "id": "pizza-بيتزا-مارجريتا",
           "name": "بيتزا مارجريتا",
           "desc": "مكونات طازجة، موزاريلا وصوص طماطم غني.",
-          "img": "images/upload/png-transparent-pizza-margherita-sushi-pizza-pizza-delivery-pizza-thumbnail.png",
+          "img": "",
           "small": 80,
           "medium": 90,
           "large": 135,
@@ -791,7 +791,7 @@
           "id": "pizza-بيتزا-مارجريتا",
           "name": "بيتزا مارجريتا",
           "price": 80,
-          "img": "images/upload/png-transparent-pizza-margherita-sushi-pizza-pizza-delivery-pizza-thumbnail.png",
+          "img": "",
           "tag": "مميز",
           "desc": "مكونات طازجة، موزاريلا وصوص طماطم غني.",
           "menuKey": "pizza"
@@ -1560,6 +1560,6 @@
       }
     ]
   },
-  "rev": 11,
-  "__fp": "3940054974:5338"
+  "rev": 12,
+  "__fp": "3445089618:5245"
 }
