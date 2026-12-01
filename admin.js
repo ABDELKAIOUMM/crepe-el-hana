@@ -2986,6 +2986,12 @@
       modal.hidden = false;
       $('#pubGo').disabled = false;
       $('#pubGo').textContent = '🚀 انشر دلوقتي';
+      /* شريط التقدّم مخفي لحد ما النشر يبدأ */
+      var pr = $('#pubProgress');
+      if (pr) { pr.hidden = true; pr.classList.remove('done'); }
+      /* ⚡ نرجّع الحقول (لو كانت متطوية من نشر قبل) */
+      var pc = document.querySelector('.pub-card');
+      if (pc) pc.classList.remove('publishing');
     }
     function closePub() { modal.hidden = true; }
 
@@ -3011,12 +3017,65 @@
       go.textContent = '⏳ بننشر…';
       logBox.innerHTML = '';
 
+      /* ═══ شريط التقدّم «الخطوة X من Y» ═══
+         ⚠️ المشكلة: السجل بيطلع فيه سطور كتير (كل ملف = سطر)
+         ⇒ على شاشة قصيرة المستخدم كان بيشوف بس آخر 5 سطور
+         ومبعرفش هو وصل لفين. دلوقتي العدّاد فوق دايماً واضح. */
+      var prog = $('#pubProgress');
+      var progTxt = prog ? prog.querySelector('.pub-progress-txt') : null;
+      var progBar = prog ? prog.querySelector('.pub-bar i') : null;
+      var totalSteps = 0, doneSteps = 0;
+      function setProgress(done, total, label) {
+        totalSteps = total || totalSteps;
+        doneSteps = done;
+        if (!prog) return;
+        prog.hidden = false;
+        if (progBar) {
+          var pct = totalSteps ? Math.round((doneSteps / totalSteps) * 100) : 0;
+          progBar.style.width = Math.min(100, pct) + '%';
+        }
+        if (progTxt) {
+          progTxt.textContent = label || (totalSteps
+            ? '📤 الخطوة ' + doneSteps + ' من ' + totalSteps
+            : '⏳ بننشر…');
+        }
+      }
+      function setDone(label) {
+        if (!prog) return;
+        prog.classList.add('done');
+        if (progBar) progBar.style.width = '100%';
+        if (progTxt) progTxt.textContent = label || '✅ اتنشر!';
+      }
+      if (prog) { prog.hidden = false; prog.classList.remove('done'); setProgress(0, 0, '⏳ بنجهّز الملفات…'); }
+      /* ⚡ بنطوي الحقول (المستودع/الفرع/التوكن/التعليمات) أثناء النشر
+         ⇒ السجل ياخد المساحة كلها ⇒ كل الخطوات (1..7) تبان مرة واحدة. */
+      try {
+        var card = document.querySelector('.pub-card');
+        if (card) card.classList.add('publishing');
+        var target = prog || logBox;
+        if (card && target && target.scrollIntoView) {
+          target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+      } catch (e) { /* تجاهل */ }
+
       function log(txt) {
         var d = document.createElement('div');
         d.className = 'pub-log-line';
         d.textContent = txt;
         logBox.appendChild(d);
         logBox.scrollTop = logBox.scrollHeight;
+        /* ═══ تحديث شريط التقدّم من سطور السجل ═══
+           publish.js بيكتب: "✅ path (3/7)" ⇒ نحدّث العدّاد. */
+        try {
+          var m = /\((\d+)\/(\d+)\)/.exec(txt);
+          if (m) {
+            setProgress(+m[1], +m[2], '📤 الخطوة ' + m[1] + ' من ' + m[2]);
+          } else if (/تم نشر بنجاح|اتنشر على الموقع/.test(txt)) {
+            setDone('✅ اتنشر على الموقع!');
+          } else if (/بنجمع الملفات/.test(txt)) {
+            setProgress(0, 0, '⏳ بنجهّز الملفات…');
+          }
+        } catch (e) { /* تجاهل */ }
       }
 
       P.publish({
