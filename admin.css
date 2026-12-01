@@ -559,22 +559,32 @@ textarea.inp{min-height:78px;resize:vertical;line-height:1.6}
 .modal-card{
   width:min(430px,100%);background:var(--panel);border:1px solid var(--line2);
   border-radius:20px;padding:26px;box-shadow:0 30px 70px #00000073;
-  /* ⚠️ الكارت مابيزيدش عن الشاشة + المحتوى الداخلي بيتزحلق
-     ⇒ أزرار المودال (نشر/إلغاء) تفضل دايماً ظاهرة. */
+  /* ⚠️ الكارت مابيزيدش عن الشاشة + هو نفسه اللي بيتزحلق
+     ⇒ أزرار المودال (نشر/إلغاء) تفضل دايماً ظاهرة (sticky). */
   max-height:calc(100vh - 40px);
   max-height:calc(100dvh - 40px);
   display:flex;flex-direction:column;min-height:0;
+  overflow-y:auto;overscroll-behavior:contain;
 }
 .modal-card h3{font-size:19px;margin-bottom:9px;flex:0 0 auto}
 .modal-card p{color:var(--muted);margin:0 0 20px;font-size:14px}
-/* المحتوى القابل للزحلق (الحقول + السجل) */
+/* المحتوى: بياخد المساحة الطبيعية (من غير scroll جوه)
+   ⇒ السجل بيكبر مع المحتوى وكل الخطوات تبان مرة واحدة. */
 .modal-scroll{
-  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
-  /* بنخلي التمرير يوصل لحدّ الكارت نفسه */
-  margin:-2px;padding:2px;
+  flex:0 0 auto;
+  overflow:visible;
 }
-/* شريط الأزرار — مثبّت في أسفل الكارت (دايماً مرئي) */
-.modal-actions{
+/* ⚡ أثناء النشر: الحقول بتتطوي ⇒ السجل ياخد المساحة كلها
+   ⇒ كل الخطوات (1..7) تبان مرة واحدة من غير scroll. */
+.pub-card.publishing .pub-lead,
+.pub-card.publishing .pub-help,
+.pub-card.publishing .modal-scroll > .fld{ display:none; }
+.pub-card.publishing .pub-log{
+  max-height:none;
+  height:auto;
+  max-height:calc(100dvh - 210px);
+}
+/* شريط الأزرار — مثبّت في أسفل الكارت (دايماً مرئي) */.modal-actions{
   display:flex;gap:9px;justify-content:flex-end;
   flex:0 0 auto;margin-top:16px;
   position:sticky;bottom:-26px;
@@ -819,6 +829,30 @@ select option:checked{
 .btn.pub.sm { padding: 7px 13px; font-size: 13px; }
 
 .pub-card { max-width: 520px; }
+/* ═══ شريط التقدّم (الخطوة X من Y) ═══
+   بيحل مشكلة «الخطوات مش باينة» — المستخدم دايماً شايف هو وصل لفين
+   حتى لو السجل محتاج تمرير. */
+.pub-progress{
+  display:flex;align-items:center;gap:11px;flex-wrap:wrap;
+  background:linear-gradient(90deg,#efa4491f,#efa4490d);
+  border:1px solid #efa4494d;border-radius:12px;
+  padding:9px 12px;margin:0 0 12px;
+}
+.pub-progress-txt{
+  font-size:13px;font-weight:700;color:var(--orange);
+  white-space:nowrap;
+}
+.pub-bar{
+  flex:1 1 90px;min-width:80px;height:6px;border-radius:99px;
+  background:#ffffff1a;overflow:hidden;
+}
+.pub-bar i{
+  display:block;height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,var(--orange),#ffd08a);
+  transition:width .3s ease;
+}
+.pub-progress.done .pub-progress-txt{color:#5fd08a}
+.pub-progress.done .pub-bar i{background:linear-gradient(90deg,#5fd08a,#a8f0c4)}
 .pub-lead {
   background: var(--bg-soft, #1c1c1c);
   border: 1px solid var(--line);
@@ -836,10 +870,15 @@ select option:checked{
   line-height: 1.8;
   margin: 10px 0 14px;
 }
-.pub-help b { color: var(--text); }
+/* ═══ سجل النشر ═══
+   ⚠️ لازم كل الخطوات (7) تظهر مرة واحدة من غير ما يعمل scroll جوه السجل.
+   الحل: السجل بيكبر مع المحتوى (auto) لحد max-height كبير،
+   ولو exceeded ⇒ السجل كله بيتزحلق (وهو ماشي مع باقي الكارت). */
 .pub-log {
-  max-height: 210px;
+  max-height: 46vh;
+  max-height: 46dvh;
   overflow: auto;
+  overscroll-behavior: contain;
   background: #101010;
   border: 1px solid var(--line);
   border-radius: 11px;
@@ -854,11 +893,15 @@ select option:checked{
 /* ⚠️ على الشاشات القصيرة: السجل ياخد مساحة أقل (بس يفضل قابل للزحلق)
    عشان أزرار «نشر/إلغاء» تفضل ظاهرة. */
 @media (max-height:760px){
-  .pub-log{max-height:132px}
+  /* ⚠️ بنسيب السجل كبير (مش بنصغّره) — بدل كده بنصغّر باقي الحاجات
+     ونخلي الكارت كله يتزحلق. عشان كل الخطوات (1..7) تبان. */
+  .pub-log{max-height:38vh;max-height:38dvh}
   .pub-help{margin:8px 0 10px;line-height:1.65}
-  .modal-card{padding:20px}
+  .pub-lead{margin:0 0 11px;padding:10px 12px;font-size:13px}
+  .modal-card{padding:18px}
   .modal-card h3{font-size:17px;margin-bottom:7px}
   .modal-card p{margin-bottom:13px;font-size:13px}
+  .modal-card .fld{margin-bottom:10px}
 }
 .pub-log:empty { display: none; }
 .pub-log-line { white-space: pre-wrap; word-break: break-word; }
