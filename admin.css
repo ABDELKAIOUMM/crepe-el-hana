@@ -552,14 +552,36 @@ textarea.inp{min-height:78px;resize:vertical;line-height:1.6}
 .modal{
   position:fixed;inset:0;z-index:200;display:grid;place-items:center;
   background:#000000b8;padding:20px;backdrop-filter:blur(7px);
+  /* ⚠️ لو المودال أطول من الشاشة ⇒ يقدر يتزحلق (كان بيقصّ وميخفيش الأزرار) */
+  overflow-y:auto;
+  overscroll-behavior:contain;
 }
 .modal-card{
   width:min(430px,100%);background:var(--panel);border:1px solid var(--line2);
   border-radius:20px;padding:26px;box-shadow:0 30px 70px #00000073;
+  /* ⚠️ الكارت مابيزيدش عن الشاشة + المحتوى الداخلي بيتزحلق
+     ⇒ أزرار المودال (نشر/إلغاء) تفضل دايماً ظاهرة. */
+  max-height:calc(100vh - 40px);
+  max-height:calc(100dvh - 40px);
+  display:flex;flex-direction:column;min-height:0;
 }
-.modal-card h3{font-size:19px;margin-bottom:9px}
+.modal-card h3{font-size:19px;margin-bottom:9px;flex:0 0 auto}
 .modal-card p{color:var(--muted);margin:0 0 20px;font-size:14px}
-.modal-actions{display:flex;gap:9px;justify-content:flex-end}
+/* المحتوى القابل للزحلق (الحقول + السجل) */
+.modal-scroll{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  /* بنخلي التمرير يوصل لحدّ الكارت نفسه */
+  margin:-2px;padding:2px;
+}
+/* شريط الأزرار — مثبّت في أسفل الكارت (دايماً مرئي) */
+.modal-actions{
+  display:flex;gap:9px;justify-content:flex-end;
+  flex:0 0 auto;margin-top:16px;
+  position:sticky;bottom:-26px;
+  background:var(--panel);
+  padding:12px 0 0;
+  box-shadow:0 -10px 14px -6px var(--panel);
+}
 .lightbox{flex-direction:column;gap:14px}
 .lightbox img{
   max-width:min(880px,92vw);max-height:78vh;border-radius:14px;
@@ -828,6 +850,15 @@ select option:checked{
   font-family: ui-monospace, Menlo, Consolas, monospace;
   direction: ltr;
   text-align: left;
+}
+/* ⚠️ على الشاشات القصيرة: السجل ياخد مساحة أقل (بس يفضل قابل للزحلق)
+   عشان أزرار «نشر/إلغاء» تفضل ظاهرة. */
+@media (max-height:760px){
+  .pub-log{max-height:132px}
+  .pub-help{margin:8px 0 10px;line-height:1.65}
+  .modal-card{padding:20px}
+  .modal-card h3{font-size:17px;margin-bottom:7px}
+  .modal-card p{margin-bottom:13px;font-size:13px}
 }
 .pub-log:empty { display: none; }
 .pub-log-line { white-space: pre-wrap; word-break: break-word; }
