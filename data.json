@@ -28,7 +28,7 @@
           "id": "pizza-بيتزا-مارجريتا",
           "name": "بيتزا مارجريتا",
           "desc": "مكونات طازجة، موزاريلا وصوص طماطم غني.",
-          "img": "",
+          "img": "images/upload/png-transparent-pizza-margherita-sushi-pizza-pizza-delivery-pizza-thumbnail.png",
           "small": 80,
           "medium": 90,
           "large": 135,
@@ -45,7 +45,8 @@
               "name": "كبير",
               "price": 135
             }
-          ]
+          ],
+          "base": 80
         },
         {
           "id": "pizza-بيتزا-خضار",
@@ -429,7 +430,8 @@
           "name": "سوري بطاطس فارم",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "img": "",
-          "price": 30
+          "price": 30,
+          "base": 30
         },
         {
           "id": "syrian-سوري-برجر-سادة",
@@ -555,7 +557,8 @@
           "name": "سوري شاورما فراخ",
           "desc": "خبز طازج، fillings مميزة وصلصة البيت.",
           "img": "",
-          "price": 90
+          "price": 90,
+          "base": 90
         }
       ],
       "img": ""
@@ -788,7 +791,7 @@
           "id": "pizza-بيتزا-مارجريتا",
           "name": "بيتزا مارجريتا",
           "price": 80,
-          "img": "",
+          "img": "images/upload/png-transparent-pizza-margherita-sushi-pizza-pizza-delivery-pizza-thumbnail.png",
           "tag": "مميز",
           "desc": "مكونات طازجة، موزاريلا وصوص طماطم غني.",
           "menuKey": "pizza"
@@ -1438,39 +1441,39 @@
     },
     "sections": [
       {
-        "key": "pizza",
-        "num": "01",
-        "title": "البيتزا",
-        "desc": "17 نوع بيتزا بثلاثة أحجام",
-        "img": "images/upload/section-pizza.webp"
-      },
-      {
         "key": "syrian",
-        "num": "02",
+        "num": "01",
         "title": "سوري",
         "desc": "19 ساندوتش سوري متنوع",
         "img": "images/upload/section-syrian.webp"
       },
       {
         "key": "pasta",
-        "num": "03",
+        "num": "02",
         "title": "الباستا",
         "desc": "9 أصناف باستا طازجة",
         "img": "images/upload/section-pasta.webp"
       },
       {
         "key": "sweet_crepe",
-        "num": "04",
+        "num": "03",
         "title": "الكريب الحلو",
         "desc": "6 أنواع كريب حلو",
         "img": "images/upload/section-crepe.webp"
       },
       {
         "key": "waffle",
-        "num": "05",
+        "num": "04",
         "title": "الوافل",
         "desc": "12 نوع وافل طازج",
         "img": "images/upload/section-waffle.webp"
+      },
+      {
+        "key": "pizza",
+        "num": "05",
+        "title": "البيتزا",
+        "desc": "17 نوع بيتزا بثلاثة أحجام",
+        "img": "images/upload/section-pizza.webp"
       }
     ]
   },
@@ -1557,5 +1560,6 @@
       }
     ]
   },
-  "rev": 1
+  "rev": 11,
+  "__fp": "3940054974:5338"
 }
