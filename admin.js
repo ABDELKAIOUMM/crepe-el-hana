@@ -51,6 +51,29 @@
     try { localStorage.setItem(DEL_KEY, JSON.stringify(deletedPaths)); } catch (e) { /* تجاهل */ }
   }
 
+  /* ═══ رجوع صورة محذوفة (undelete) ═══
+     ⚠️ لو المستخدم ربط صورة بمنتج، أي «تومبستون» (أثر حذف قديم)
+     لنفس المسار لازم يتمسح — وإلا:
+       - saveData() هيمسح الربط (stripDeleted)
+       - publish.js هيمسح الملف من السيرفر
+     وده كان سبب إن صورة المنتج بتختفي مع كل نشر. */
+  function undeletePath(path) {
+    if (!path) return false;
+    var had = false;
+    if (deletedPaths[path]) { delete deletedPaths[path]; had = true; }
+    /* نحذف كمان التوامس اللي بتشير لنفس الصورة (baseImgPath) */
+    try {
+      var b = baseImgPath(path);
+      Object.keys(deletedPaths).forEach(function (k) {
+        if (baseImgPath(k) === b) { delete deletedPaths[k]; had = true; }
+      });
+    } catch (e) { /* تجاهل */ }
+    if (had) {
+      try { localStorage.setItem(DEL_KEY, JSON.stringify(deletedPaths)); } catch (e) { /* تجاهل */ }
+    }
+    return had;
+  }
+
   /* ═══════════ مزامنة catalog من menu ═══════════
      الـCMS بيعدّل data.menu، والـcatalog نفس الأصناف بصيغة تانية.
      لو ما زامنّاهم، الملف المنشور يبقى فيه تضارب (menu محدّث وcatalog قديم).
@@ -112,6 +135,27 @@
     data.catalog = cat;
   }
 
+  /* ═══ هل المسار مربوط في data.json المنشور؟ ═══
+     ⇒ الصورة «مستعملة» رسمياً (المستخدم نشرها) ⇒ أثر الحذف القديم
+       ما يقدرش يمسحها. */
+  function publishedHas(path) {
+    if (!path || !publishedBase) return false;
+    try {
+      var found = false;
+      var scan = function (obj) {
+        if (found || !obj || typeof obj !== 'object') return;
+        if (Array.isArray(obj)) { obj.forEach(scan); return; }
+        Object.keys(obj).forEach(function (k) {
+          if (found) return;
+          if ((k === 'img' || k === 'path') && obj[k] === path) { found = true; return; }
+          scan(obj[k]);
+        });
+      };
+      scan(publishedBase.menu); scan(publishedBase.catalog); scan(publishedBase.content);
+      return found;
+    } catch (e) { return false; }
+  }
+
   /* بصمة المحتوى — بتتغير لما أي صورة/اسم/سعر يتغير */
   function fingerprint(d) {
     try {
@@ -139,13 +183,23 @@
     try {
       /* ═══ الحذف النهائي: نفضّي كل مرجع لصورة محذوفة ═══
          ده آخر خط دفاع — بيضمن إن الصورة المحذوفة ما ترجعش
-         في أي حفظ بعدي (ولا في الـmanifest ولا في الـdata). */
+         في أي حفظ بعدي (ولا في الـmanifest ولا في الـdata).
+
+         ⚠️ استثناء مهم: مسار **مربوط في data.json المنشور فعلاً**
+         ما ينمسحش بإثر قديم — لأن ده معناه المستخدم عايز الصورة
+         موجودة (هو اللي نشرها). الحذف الصريح في الجلسة الحالية
+         بيتمرّر من غير استثناء (isDel بيتحقق من deletedPaths). */
       var isDel = function (p) {
         if (!p) return false;
-        if (deletedPaths[p]) return true;
         var b = baseImgPath(p);
-        if (deletedPaths[b]) return true;
-        return Object.keys(deletedPaths).some(function (k) { return baseImgPath(k) === b; });
+        var tomb = !!deletedPaths[p] || !!deletedPaths[b]
+          || Object.keys(deletedPaths).some(function (k) { return baseImgPath(k) === b; });
+        if (!tomb) return false;
+        /* ⚠️ الصورة مربوطة في data.json المنشور ⇒ هي «مستعملة» رسمياً
+           ⇒ أثر الحذف القديم ما يمسحهاش.
+           (ده كان سبب إن صورة المنتج تختفي مع كل نشر.) */
+        if (publishedHas(p) || publishedHas(b)) return false;
+        return true;
       };
       var stripDeleted = function (obj) {
         (obj || []).forEach(function (it) {
@@ -707,20 +761,33 @@
             if ((x.id && x.id === bi.id) || x.name === bi.name) si = x;
           });
           if (!si) return;
+          /* ⚠️ لازم نحفظ مسار الصورة من الـbase قبل ما ننسخ فوقه
+             (لأن الحفظ بيمسح si.img='' ⇒ bi.img بيبقى '' وخسنا المرجع). */
+          var baseImgBefore = bi.img;
           for (var k in si) {
             if (Object.prototype.hasOwnProperty.call(si, k)) bi[k] = si[k];
           }
           /* ═══ ⚠️ الحذف النهائي له الأولوية العليا ═══
              لو الصورة في لائحة المحذوفات ⇒ نفضّي المرجع نهائياً،
              حتى لو الـbase (المنشور) أو الـsaved (localStorage) لسه فيها.
-             من غير ده: المستخدم بيمسح الصورة ⇒ بترجع تاني! */
-          var siDel = si.img && deletedPaths[si.img];
-          var biDel = bi.img && deletedPaths[bi.img];
+             من غير ده: المستخدم بيمسح الصورة ⇒ بترجع تاني!
+
+             ⚠️ استثناء: لو الصورة **مربوطة في المنشور** ⇒ دي مستعملة
+             رسمياً ⇒ أثر الحذف القديم ما يمسحهاش.
+             (ده كان سبب إن صورة المنتج بتختفي مع كل نشر.) */
+          var siDel = si.img && deletedPaths[si.img] && !publishedHas(si.img);
+          var biDel = baseImgBefore && deletedPaths[baseImgBefore] && !publishedHas(baseImgBefore);
           if (siDel || biDel) {
             bi.img = '';
           } else if (si.img === '' || si.img === null) {
-            /* حذف الصورة (img فارغ) → تفضل بدون صورة */
-            bi.img = '';
+            /* حذف الصورة (img فارغ) → تفضل بدون صورة
+               ⚠️ بس لو الـbase فيه صورة ومنشورة ⇒ نخليها
+                  (إلا لو المستخدم مسحها في الجلسة الحالية). */
+            if (baseImgBefore && publishedHas(baseImgBefore)) {
+              bi.img = baseImgBefore;
+            } else {
+              bi.img = '';
+            }
           }
           /* العلامة __noImg مش بتتخزّن (كانت بتتمسح صورة للأبد) */
           delete bi.__noImg;
@@ -1823,8 +1890,12 @@
       hydrateImgs(pk);
       pk.addEventListener('imgpick', function (ev) {
         var v = ev.detail.value;
+        /* ⚠️ لو المستخدم ربط صورة ⇒ نشيل أي أثر حذف قديم لنفس المسار
+           (وإلا الحفظ/النشر هيمسحوا الربط والملف). */
+        if (v) undeletePath(v);
         m.items[i].img = v || '';
         markDirty();
+        flushSave();
         toast(v ? '✅ اتغيّرت الصورة' : '✅ اتشالت الصورة', 'ok');
         /* المعاينة الكبيرة بتتحدّث تلقائياً (currentPreview) */
         fillDims(pk.closest('.it-img-box'));
@@ -1836,6 +1907,7 @@
         var i = +b.dataset.imgupI;
         pickImageFile(function (rec) {
           images.push(rec);
+          if (rec.path) undeletePath(rec.path);
           m.items[i].img = rec.path;
           markDirty();
           /* ⚠️ حفظ فوري — الرفع عملية مهمة:
