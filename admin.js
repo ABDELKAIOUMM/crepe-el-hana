@@ -1287,31 +1287,46 @@
       cv.width = tw; cv.height = th;
       var cx = cv.getContext('2d');
       cx.imageSmoothingQuality = 'high';
-      /* خلفية بيضاء للصور الشفافة (PNG) عشان WebP يطلع على أبيض */
+      /* ⚠️ لازم نرسم الصورة الأول وبعدين نفحص الشفافية.
+         لو فحصنا الـcanvas وهو فاضي (قبل الرسم) كانت الـalpha دايماً 0
+         ⇒ كنا بنحط خلفية بيضاء فوق الصورة وبنضيّع الشفافية بتاعت PNG. */
+      cx.drawImage(img, 0, 0, tw, th);
       var transparent = false;
       try {
         var d = cx.getImageData(0, 0, 1, 1).data;
         transparent = (d[3] < 250);
       } catch (e) { /* canvas مش متاح */ }
-      if (transparent) { cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, tw, th); }
-      cx.drawImage(img, 0, 0, tw, th);
+      /* لو الصورة فيها شفافية فعلاً: نخليها على شفاف (مفيش خلفية بيضاء).
+         لو معتمة: ما نعملش حاجة — الخلفية بتظهر من لون الموقع. */
 
       var out = null;
-      try {
-        var webp = cv.toDataURL('image/webp', JPEG_Q);
-        if (webp && webp.indexOf('data:image/webp') === 0 && webp.length > 64) out = webp;
-      } catch (e) { /* WebP مش مدعوم */ }
-      if (!out) {
+      var outMime = '';
+      if (transparent) {
+        /* ⚠️ صورة شفافة ⇒ لازم نحفظها PNG.
+           WebP بيحافظ على الـalpha، بس JPG بيضيّعها تمامًا (بيبقى أبيض).
+           ولو الـWebP مفضلش نرجع للأصل (PNG) زي ما هو. */
         try {
-          var jpg = cv.toDataURL('image/jpeg', JPEG_Q);
-          if (jpg && jjpg0(jpg)) out = jpg;
+          var png = cv.toDataURL('image/png');
+          if (png && png.indexOf('data:image/png') === 0 && png.length > 64) { out = png; outMime = 'png'; }
         } catch (e) { /* تجاهل */ }
+        if (!out) { cb({ dataUrl: srcDataUrl, w: w, h: h }); return; }
+      } else {
+        try {
+          var webp = cv.toDataURL('image/webp', JPEG_Q);
+          if (webp && webp.indexOf('data:image/webp') === 0 && webp.length > 64) { out = webp; outMime = 'webp'; }
+        } catch (e) { /* WebP مش مدعوم */ }
+        if (!out) {
+          try {
+            var jpg = cv.toDataURL('image/jpeg', JPEG_Q);
+            if (jpg && jjpg0(jpg)) { out = jpg; outMime = 'jpg'; }
+          } catch (e) { /* تجاهل */ }
+        }
       }
       if (!out || out.length >= srcDataUrl.length) {
         /* الضغط ما نفعش ⇒ نخزّن الأصل */
         cb({ dataUrl: srcDataUrl, w: w, h: h });
       } else {
-        cb({ dataUrl: out, w: tw, h: th });
+        cb({ dataUrl: out, w: tw, h: th, mime: outMime, transparent: transparent });
       }
     };
     img.onerror = function () { cb({ dataUrl: srcDataUrl, w: 0, h: 0 }); };
