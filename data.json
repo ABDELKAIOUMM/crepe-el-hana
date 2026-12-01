@@ -1401,7 +1401,7 @@
       "desc": "بيتزا طازجة، ساندوتشات سوري، باستا، كريب حلو ووافل. اختار القسم، وحدد الحجم، وابعت طلبك على واتساب بضغطة واحدة.",
       "cta": "شوف القائمة ↓",
       "cta2": "قائمة الأكل ←",
-      "img": ""
+      "img": "images/upload/section-pizza.webp"
     },
     "home": {
       "sectionsTitle": "اختار القسم اللي يعجبك",
@@ -1438,39 +1438,39 @@
     },
     "sections": [
       {
-        "key": "pizza",
-        "num": "01",
-        "title": "البيتزا",
-        "desc": "17 نوع بيتزا بثلاثة أحجام",
-        "img": "images/upload/section-pizza.webp"
-      },
-      {
         "key": "syrian",
-        "num": "02",
+        "num": "01",
         "title": "سوري",
         "desc": "19 ساندوتش سوري متنوع",
         "img": "images/upload/section-syrian.webp"
       },
       {
         "key": "pasta",
-        "num": "03",
+        "num": "02",
         "title": "الباستا",
         "desc": "9 أصناف باستا طازجة",
         "img": "images/upload/section-pasta.webp"
       },
       {
         "key": "sweet_crepe",
-        "num": "04",
+        "num": "03",
         "title": "الكريب الحلو",
         "desc": "6 أنواع كريب حلو",
         "img": "images/upload/section-crepe.webp"
       },
       {
         "key": "waffle",
-        "num": "05",
+        "num": "04",
         "title": "الوافل",
         "desc": "12 نوع وافل طازج",
         "img": "images/upload/section-waffle.webp"
+      },
+      {
+        "key": "pizza",
+        "num": "05",
+        "title": "البيتزا",
+        "desc": "17 نوع بيتزا بثلاثة أحجام",
+        "img": "images/upload/section-pizza.webp"
       }
     ]
   },
@@ -1557,5 +1557,6 @@
       }
     ]
   },
-  "rev": 17
+  "rev": 19,
+  "__fp": "159548957:5278"
 }
