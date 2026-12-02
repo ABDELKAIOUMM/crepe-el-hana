@@ -1438,39 +1438,39 @@
     },
     "sections": [
       {
-        "key": "syrian",
+        "key": "pizza",
         "num": "01",
+        "title": "البيتزا",
+        "desc": "17 نوع بيتزا بثلاثة أحجام",
+        "img": "images/upload/section-pizza.webp"
+      },
+      {
+        "key": "syrian",
+        "num": "02",
         "title": "سوري",
         "desc": "19 ساندوتش سوري متنوع",
         "img": "images/upload/section-syrian.webp"
       },
       {
         "key": "pasta",
-        "num": "02",
+        "num": "03",
         "title": "الباستا",
         "desc": "9 أصناف باستا طازجة",
         "img": "images/upload/section-pasta.webp"
       },
       {
         "key": "sweet_crepe",
-        "num": "03",
+        "num": "04",
         "title": "الكريب الحلو",
         "desc": "6 أنواع كريب حلو",
         "img": "images/upload/section-crepe.webp"
       },
       {
         "key": "waffle",
-        "num": "04",
+        "num": "05",
         "title": "الوافل",
         "desc": "12 نوع وافل طازج",
         "img": "images/upload/section-waffle.webp"
-      },
-      {
-        "key": "pizza",
-        "num": "05",
-        "title": "البيتزا",
-        "desc": "17 نوع بيتزا بثلاثة أحجام",
-        "img": "images/upload/section-pizza.webp"
       }
     ]
   },
@@ -1557,6 +1557,5 @@
       }
     ]
   },
-  "rev": 19,
-  "__fp": "159548957:5278"
+  "rev": 17
 }
