@@ -571,7 +571,22 @@
       brand.innerHTML = '<span class="mark">' + esc(b.logoEmoji || '🍕') + '</span>' +
         esc(b.name.replace(b.name2 || '', '')) + '<b>' + esc(b.name2 || '') + '</b>';
     }
-    setText('.eyebrow', h.eyebrow);
+    /* ⚠️ الـeyebrow: لو فاضي من الـCMS ⇒ نخفيه بالكامل.
+       (setText بترجع بدري لو القيمة فاضية ⇒ النص القديم بيفضل في الصفحة.) */
+    try {
+      var ebEls = document.querySelectorAll('.eyebrow');
+      for (var ei = 0; ei < ebEls.length; ei++) {
+        if (h.eyebrow) {
+          ebEls[ei].textContent = h.eyebrow;
+          ebEls[ei].hidden = false;
+          ebEls[ei].style.display = '';
+        } else {
+          ebEls[ei].textContent = '';
+          ebEls[ei].hidden = true;
+          ebEls[ei].style.display = 'none';
+        }
+      }
+    } catch (e) { /* تجاهل */ }
 
     /* ── البطل ── */
     var h1 = document.querySelector('.hero-copy h1');
