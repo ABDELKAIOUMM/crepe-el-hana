@@ -411,6 +411,10 @@
           (upList || []).forEach(function (u) {
             if (!u || !u.path) return;
             if (deletedPaths[u.path]) return;
+            /* ═══ ⚠️ مسار غير آمن (يبدأ بـ _ أو .) ⇒ منرجعوش للـmanifest ═══
+               Jekyll بيستثنيه ⇒ 404 على الموقع.
+               الملف الحقيقي هيتنقل للمسار الآمن في الترحيل. */
+            if (CH.auditPath && !CH.auditPath(u.path).ok) return;
             var found = false;
             for (var i = 0; i < images.length; i++) {
               if (images[i].path === u.path) {
@@ -741,6 +745,13 @@
       })
       .then(function () {
         scanImages();
+        /* ═══ ترحيل تاني بعد scanImages ═══
+           scanImages بيبني الـmanifest من IndexedDB — فبينقل
+           المسارات غير الآمنة لو موجودة في المتصفح.
+           لازم نشغّل الترحيل تاني عشان ينضّف الـmanifest. */
+        return runPathMigration();
+      })
+      .then(function () {
         saveData(true);
         applyScale();
         renderAll();
@@ -751,6 +762,8 @@
         if (!data) { toast('❌ فشل تحميل البيانات: ' + e.message, 'err'); return; }
         runPathMigration().then(function () {
           scanImages();
+          return runPathMigration();   /* تاني: ينضّف الـmanifest */
+        }).then(function () {
           applyScale();
           renderAll();
           setSaveState('saved');
@@ -773,6 +786,26 @@
      ═══════════════════════════════════════════════════════════════ */
   function migrateUnsafePaths() {
     if (!CH || !CH.auditPath || !CH.normalizePath) return Promise.resolve({ changed: 0, moved: [] });
+    /* ═══ نطبّع الـpublishedBase نفسه (النسخة المنشورة) ═══
+       لو سابناه زي ما هو ⇒ mergeDefaults ممكن يرجّع المسار القديم
+       للبيانات المحلية ⇒ المسار الخطر يرجع تاني. */
+    if (publishedBase) {
+      try {
+        var pbPaths = [];
+        var pbWalk = function (o) {
+          if (!o || typeof o !== 'object') return;
+          Object.keys(o).forEach(function (k) {
+            if ((k === 'img' || k === 'path') && typeof o[k] === 'string') pbPaths.push([o, k]);
+            else if (o[k] && typeof o[k] === 'object') pbWalk(o[k]);
+          });
+        };
+        pbWalk(publishedBase.menu); pbWalk(publishedBase.catalog); pbWalk(publishedBase.content);
+        pbPaths.forEach(function (pair) {
+          var np = CH.normalizePath(pair[0][pair[1]]);
+          if (np !== pair[0][pair[1]]) pair[0][pair[1]] = np;
+        });
+      } catch (e) { /* تجاهل */ }
+    }
     var changed = 0, moved = [];
     var map = {};   /* المسار القديم → الجديد */
 
@@ -830,7 +863,45 @@
       } catch (e) { /* تجاهل */ }
     }
 
-    if (!changed) return Promise.resolve({ changed: 0, moved: moved });
+    /* ═══ ═══ حالة خاصة مهمة ═══
+       أحياناً الـdata.json **المنشور** لسه فيه المسار القديم
+       (لأن المستخدم مانشرش بعد آخر تعديل).
+       والمتصفح فيه الملف بالمسار القديم ⇒ ما ينفعش نتجاهل المسار.
+
+       ⇒ بنفحص كمان المسارات المنشورة، وبنبني خريطة ترحيل لها.
+       (وده بيحصل فعلاً: الـrev 38 المنشور كان فيه _Pngtree) */
+    if (publishedBase) {
+      var pbScan = function (o) {
+        if (!o || typeof o !== 'object') return;
+        Object.keys(o).forEach(function (k) {
+          if ((k === 'img' || k === 'path') && typeof o[k] === 'string') {
+            var np = fix(o[k]);
+            if (np !== o[k]) {
+              map[o[k]] = np;
+              /* نلمس البيانات المحلية كمان */
+              var stillBad = false;
+              (data.menu || []).forEach(function (sec) {
+                (sec.items || []).forEach(function (it) {
+                  if (it.img === o[k]) { it.img = np; changed++; }
+                });
+              });
+              if ((data.content && data.content.sections || []).length) {
+                (data.content.sections || []).forEach(function (sx) {
+                  if (sx.img === o[k]) { sx.img = np; changed++; }
+                });
+              }
+            }
+          } else if (o[k] && typeof o[k] === 'object') { pbScan(o[k]); }
+        });
+      };
+      pbScan(publishedBase.menu);
+      pbScan(publishedBase.catalog);
+      pbScan(publishedBase.content);
+    }
+
+    if (!changed && !Object.keys(map).length) {
+      return Promise.resolve({ changed: 0, moved: moved });
+    }
 
     /* ═══ نقل ملفات الصور نفسها من الـIndexedDB للمسارات الجديدة ═══
        ملاحظة مهمة: بننسخ الملف الأول وبعدين بنمسح القديم.
