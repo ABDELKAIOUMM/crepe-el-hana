@@ -748,6 +748,9 @@
            لازم نمرّرها من imageSrc() عشان تظهر، وإلا الـpath بيطلع 404. */
         var src = (typeof imageSrc === 'function') ? imageSrc(s.img) : s.img;
         if (im.getAttribute('src') !== src) im.setAttribute('src', src);
+        /* ═══ لو الصورة فشل تحميلها ⇒ نعرض البديل بدل أيقونة مكسورة ═══ */
+        im.setAttribute('data-imgpath', s.img);
+        if (typeof imgFallback === 'function') im.setAttribute('onerror', 'imgFallback(this)');
         /* ⚠️ ما نشيلش الـsrcset! ═══
            كان السطر القديم `im.removeAttribute('srcset')` ⇒ المتصفح
            بيحمّل النسخة الكاملة (1600px) + النسخة الصغيرة ⇒ تحميل مزدوج.
