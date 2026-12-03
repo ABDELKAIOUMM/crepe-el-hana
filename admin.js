@@ -899,8 +899,45 @@
       pbScan(publishedBase.content);
     }
 
+    /* ═══════════════════════════════════════════════════════════════
+       حالة مهمة: الصورة موجودة في IndexedDB بالمسار **القديم**،
+       بينما البيانات (منشورة أو محلية) تشير للمسار **الجديد**.
+       ⇒ لازم ننقل الملف من المفتاح القديم للجديد، وإلا الصورة
+         هتفضل مفقودة (404) لأن الـpayload هيكمّل من IndexedDB.
+
+       ده يتطلّب قراءة مفاتيح IndexedDB (async) ⇒ بنعملها قبل
+       ما نبدأ النقل.
+       ═══════════════════════════════════════════════════════════════ */
+    var wantPaths = {};
+    (data.menu || []).forEach(function (sec) {
+      (sec.items || []).forEach(function (it) { if (it.img) wantPaths[it.img] = 1; });
+    });
+    if (data.content && data.content.sections) {
+      data.content.sections.forEach(function (sx) { if (sx.img) wantPaths[sx.img] = 1; });
+    }
+    if (data.content && data.content.hero && data.content.hero.img) {
+      wantPaths[data.content.hero.img] = 1;
+    }
+    Object.keys(map).forEach(function (o) { delete wantPaths[o]; });
+
+    var discover = (CH.idbKeys ? CH.idbKeys() : Promise.resolve([]))
+      .catch(function () { return []; })
+      .then(function (keys) {
+        (keys || []).forEach(function (k) {
+          if (map[k]) return;                      /* اتعاملنا معاه */
+          if (wantPaths[k]) return;                /* موجود صح */
+          /* نفس الصورة بالمسار الآمن؟ */
+          var safeK = CH.normalizePath(k);
+          if (safeK && wantPaths[safeK] && safeK !== k) {
+            map[k] = safeK;
+          }
+        });
+        return map;
+      });
+
+    return discover.then(function () {
     if (!changed && !Object.keys(map).length) {
-      return Promise.resolve({ changed: 0, moved: moved });
+      return { changed: 0, moved: moved };
     }
 
     /* ═══ نقل ملفات الصور نفسها من الـIndexedDB للمسارات الجديدة ═══
@@ -951,6 +988,7 @@
         images = images.filter(function (im) { return !im || !im.path || !map[im.path]; });
       } catch (e) { /* تجاهل */ }
       return { changed: changed, moved: moved };
+    });
     });
   }
 
