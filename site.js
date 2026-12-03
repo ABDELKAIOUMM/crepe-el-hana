@@ -107,12 +107,23 @@ function imgFallback(el){
   }catch(e){}
 }
 
-/* استبدال الصورة بالـemoji (البديل) */
+/* استبدال الصورة بالـemoji (البديل)
+   ⚠️ لازم يتعامل مع كل حاويات الصور في الموقع:
+      .card-img  (كارت المنتج)  |  .pop-img  (نافذة المنتج)
+      .cat-fallback (صورة القسم — فيه span جاهز) */
 function applyEmojiFallback(el){
   try{
     if(!el) return;
-    var holder=el.closest('.card-img');
+    var holder=el.closest('.card-img, .pop-img, .cat-img-holder, .sec-img-holder');
+    if(!holder) holder=el.parentElement;
     if(!holder) return;
+    /* لو فيه placeholder جاهز (صورة القسم) ⇒ نظهره ونخفي الصورة */
+    var ready=holder.querySelector('.cat-fallback');
+    if(ready){
+      ready.style.display='';
+      el.style.display='none';
+      return;
+    }
     var em=document.createElement('span');
     em.className='card-emoji';
     em.textContent=holder.getAttribute('data-emoji')||'🍽️';
@@ -623,7 +634,7 @@ observe();
           var ss=itemSizesOf(sec,it);
           var from = ss.length ? Math.min.apply(null, ss.map(function(x){return x.price;}))
                    : (it.price != null ? it.price : null);
-          var img = it.img ? ('<span class="pop-img"><img alt="'+esc2(it.name)+'" loading="lazy" decoding="async" src="'+esc2(imageSrc(it.img))+'"></span>')
+          var img = it.img ? ('<span class="pop-img"><img alt="'+esc2(it.name)+'" loading="lazy" decoding="async" src="'+esc2(imageSrc(it.img))+'" data-imgpath="'+esc2(it.img)+'" onerror="imgFallback(this)"></span>')
                            : '<span class="pop-img pop-emoji">'+(sec.emoji||'🍽️')+'</span>';
           var priceTxt = '';
           if (ss.length>1){
