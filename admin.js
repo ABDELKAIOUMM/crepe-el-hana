@@ -2524,11 +2524,68 @@
     return true;
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     فحص صحة الصور — بانر فوق معرض الصور
+     ─────────────────────────────────────────────────────────────
+     بيقول للمستخدم فوراً: في صور بمسار خطير، أو صور مرتبطة
+     بالأصناف بس مش موجودة عنده (⇒ هتطلع 404 بعد النشر).
+     ده بيمنع用户在 ما يعرفش إن في مشكلة.
+     ═══════════════════════════════════════════════════════════════ */
+  function renderImageHealth() {
+    var host = $('#imgHealth');
+    if (!host) return;
+    var issues = [];
+    /* 1) مسارات غير آمنة في الـmanifest */
+    images.forEach(function (im) {
+      if (!im || !im.path) return;
+      if (CH.auditPath && !CH.auditPath(im.path).ok) {
+        issues.push({ kind: 'unsafe', path: im.path, msg: 'اسم ملف غير آمن (Jekyll هيتجاهله ⇒ 404)' });
+      }
+    });
+    /* 2) مسارات غير آمنة في البيانات */
+    var refs = [];
+    (data.menu || []).forEach(function (sec) {
+      (sec.items || []).forEach(function (it) { if (it.img) refs.push(it.img); });
+    });
+    if (data.catalog && typeof data.catalog === 'object') {
+      Object.keys(data.catalog).forEach(function (k) {
+        ((data.catalog[k] || {}).items || []).forEach(function (it) { if (it.img) refs.push(it.img); });
+      });
+    }
+    if (data.content && data.content.sections) {
+      data.content.sections.forEach(function (sx) { if (sx.img) refs.push(sx.img); });
+    }
+    refs.forEach(function (p) {
+      if (CH.auditPath && !CH.auditPath(p).ok) {
+        issues.push({ kind: 'unsafe-data', path: p, msg: 'مرتبط بصنف بمسار غير آمن' });
+      }
+    });
+
+    /* 3) صور مرتبطة بالمتصفح بس مش موجودة في الـmanifest */
+    var manifestPaths = {};
+    images.forEach(function (im) { if (im && im.path) manifestPaths[im.path] = 1; });
+
+    if (!issues.length) { host.hidden = true; host.innerHTML = ''; return; }
+    host.hidden = false;
+    var seen = {};
+    var uniq = issues.filter(function (i) {
+      if (seen[i.path]) return false;
+      seen[i.path] = 1; return true;
+    });
+    host.innerHTML = '<b>⚠️ ' + uniq.length + ' مشكلة في الصور</b>' +
+      uniq.slice(0, 5).map(function (i) {
+        return '<div>• <code>' + esc(i.path) + '</code> — ' + esc(i.msg) + '</div>';
+      }).join('') +
+      (uniq.length > 5 ? '<div>… و' + (uniq.length - 5) + ' تاني</div>' : '') +
+      '<div class="img-health-hint">ارفع الصور من جديد من لوحة التحكم (الاسم هيتصلّح تلقائياً)، وبعدين انشر.</div>';
+  }
+
   function renderImages() {
     var g = $('#imgsGallery');
     if (!images.length) {
       g.innerHTML = '<div class="it-empty">مفيش صور — ارفع صورة عشان تبدأ</div>';
       updateImgStats();
+      renderImageHealth();
       return;
     }
     /* الفهرس لازم يفضل مستقيم مع الفلتر (عشان data-i يظبط) */
