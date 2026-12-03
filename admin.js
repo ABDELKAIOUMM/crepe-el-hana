@@ -704,6 +704,25 @@
     });
   }
 
+  /* ═══ تشغيل الترحيل + تقرير للمستخدم ═══ */
+  function runPathMigration() {
+    return Promise.resolve()
+      .then(function () { return migrateUnsafePaths(); })
+      .then(function (r) {
+        if (r && r.changed) {
+          var okN = (r.moved || []).filter(function (m) { return m.ok; }).length;
+          toast('🔧 اتصلّحت ' + r.changed + ' مسار صورة' +
+                (okN ? ' ونُقلت ' + okN + ' ملف' : '') + ' — انشر لتثبيتها', 'ok');
+          markDirty();
+        }
+        return r;
+      }).catch(function (e) {
+        /* الترحيل رفد — ما هنوقفش اللوحة بسببه */
+        console.warn('path migration failed', e);
+        return { changed: 0, moved: [] };
+      });
+  }
+
   function boot() {
     loadAll();
     startImgWatcher();
@@ -715,6 +734,12 @@
       .then(function (d) {
         publishedBase = d;
         data = mergeDefaults(d);
+        /* ═══ ترحيل المسارات غير الآمنة (قبل أي حاجة تانية) ═══
+           لو فيه صورة بمسار يبدأ بـ _ ⇒ بنصلّحها وننقل الملف.
+           ده بيمنع 404 على الموقع بسبب أسماء ملفات خطأ. */
+        return runPathMigration();
+      })
+      .then(function () {
         scanImages();
         saveData(true);
         applyScale();
@@ -724,11 +749,138 @@
       .catch(function (e) {
         // فشل الشبكة → نكمّل بالمحفوظ
         if (!data) { toast('❌ فشل تحميل البيانات: ' + e.message, 'err'); return; }
-        scanImages();
-        applyScale();
-        renderAll();
-        setSaveState('saved');
+        runPathMigration().then(function () {
+          scanImages();
+          applyScale();
+          renderAll();
+          setSaveState('saved');
+        });
       });
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     ترحيل مسارات الصور غير الآمنة
+     ─────────────────────────────────────────────────────────────
+     المشكلة: أي صورة اترفعت بمسار يبدأ بـ `_` أو `.`
+     (زي _Pngtree_....png) ⇒ Jekyll بيستثنيها ⇒ 404 على الموقع،
+     مع إن الـdata.json شايفها كأنها موجودة.
+
+     ⇒ الدالة دي بتشيّر كل المسارات غير الآمنة لمسار آمن
+       **وتنقل ملف الصورة نفسه** من IndexedDB للمسار الجديد
+       (عشان الصورة ما تضيعش).
+
+     بتشتغل على: menu items, catalog items, sections, hero, extras.
+     ═══════════════════════════════════════════════════════════════ */
+  function migrateUnsafePaths() {
+    if (!CH || !CH.auditPath || !CH.normalizePath) return Promise.resolve({ changed: 0, moved: [] });
+    var changed = 0, moved = [];
+    var map = {};   /* المسار القديم → الجديد */
+
+    /* نجمع كل مسارات الصور في البيانات */
+    function fix(p) {
+      if (!p || typeof p !== 'string') return p;
+      if (p.indexOf('data:image') === 0) return p;
+      if (p.indexOf('images/upload/') !== 0) return p;
+      var a = CH.auditPath(p);
+      if (a.ok) return p;
+      var np = CH.normalizePath(p);
+      if (np && np !== p) { map[p] = np; return np; }
+      return p;
+    }
+
+    /* نطبّق على كل الصور في البيانات */
+    (data.menu || []).forEach(function (sec) {
+      (sec.items || []).forEach(function (it) {
+        var before = it.img;
+        var after = fix(before);
+        if (after !== before) { it.img = after; changed++; }
+      });
+    });
+    if (data.catalog && typeof data.catalog === 'object') {
+      Object.keys(data.catalog).forEach(function (k) {
+        ((data.catalog[k] || {}).items || []).forEach(function (it) {
+          var before = it.img;
+          var after = fix(before);
+          if (after !== before) { it.img = after; changed++; }
+        });
+      });
+    }
+    if (data.content && data.content.sections) {
+      data.content.sections.forEach(function (sx) {
+        var before = sx.img;
+        var after = fix(before);
+        if (after !== before) { sx.img = after; changed++; }
+      });
+    }
+    if (data.content && data.content.hero) {
+      var hb = data.content.hero.img;
+      var ha = fix(hb);
+      if (ha !== hb) { data.content.hero.img = ha; changed++; }
+    }
+    if (data.extras && typeof data.extras === 'object') {
+      try {
+        var ex = JSON.stringify(data.extras);
+        var ex2 = ex.replace(/images\/upload\/[^"]+/g, function (m) {
+          var mm = m.replace(/"/g, '');
+          var f = fix(mm);
+          if (f !== mm) { map[mm] = f; changed++; }
+          return f;
+        });
+        if (ex2 !== ex) data.extras = JSON.parse(ex2);
+      } catch (e) { /* تجاهل */ }
+    }
+
+    if (!changed) return Promise.resolve({ changed: 0, moved: moved });
+
+    /* ═══ نقل ملفات الصور نفسها من الـIndexedDB للمسارات الجديدة ═══
+       ملاحظة مهمة: بننسخ الملف الأول وبعدين بنمسح القديم.
+       ولو المسار الجديد موجود أصلاً ⇒ نمسح القديم على طول
+       (عشان ما يبقاش في نفس الصورة بمفتاحين). */
+    var jobs = Object.keys(map).map(function (oldPath) {
+      var newPath = map[oldPath];
+      return CH.idbGet(oldPath).then(function (du) {
+        if (!du) {
+          /* الملف مش موجود بالمسار القديم ⇒ نبحث في الكاش */
+          var c = CH.cacheGet ? CH.cacheGet(oldPath) : null;
+          if (!c) { moved.push({ from: oldPath, to: newPath, ok: false }); return null; }
+          du = c;
+        }
+        return CH.idbPut(newPath, du).then(function () {
+          if (CH.cacheSet) CH.cacheSet(newPath, du);
+          return CH.idbDel(oldPath).then(function () {
+            if (CH.cacheDel) CH.cacheDel(oldPath);
+            moved.push({ from: oldPath, to: newPath, ok: true });
+            return null;
+          }).catch(function () {
+            moved.push({ from: oldPath, to: newPath, ok: true });
+            return null;
+          });
+        }).catch(function () {
+          moved.push({ from: oldPath, to: newPath, ok: false });
+          return null;
+        });
+      }).catch(function () {
+        moved.push({ from: oldPath, to: newPath, ok: false });
+        return null;
+      });
+    });
+
+    return Promise.all(jobs).then(function () {
+      /* ═══ تنظيف الـmanifest: نشيل كل المسارات القديمة ونضيف الجديدة ═══
+         (المسار القديم لسه في الـmanifest = هيتنشر تاني!) */
+      try {
+        images = images.map(function (im) {
+          if (im && im.path && map[im.path]) {
+            return { path: map[im.path], name: im.name, dim: im.dim, w: im.w, h: im.h,
+                     dataUrl: im.dataUrl, __t: Date.now() };
+          }
+          return im;
+        });
+        /* نشيل أي نسخة قديمة متبقية */
+        images = images.filter(function (im) { return !im || !im.path || !map[im.path]; });
+      } catch (e) { /* تجاهل */ }
+      return { changed: changed, moved: moved };
+    });
   }
 
   /* ═══ دمج الأحدث (data.json) مع المحفوظ (تعديلات المستخدم) ═══ */
@@ -1280,7 +1432,7 @@
 
   /* لما نرفع صورة للمنتج: نضيفها للقائمة ونختارها */
   function pickUploadedFor(target, dataUrl, name) {
-    var path = 'images/upload/' + safeUploadName(name);
+    var path = CH.buildUploadPath(name);
     images.push({ path: path, name: name, dataUrl: dataUrl, __t: Date.now() });
     idbPut(path, dataUrl).then(function () { cacheSet(path, dataUrl); }).catch(function () {});
     target.value = path;
@@ -1335,25 +1487,11 @@
   }
 
   /* ═══ اسم ملف آمن لل(images) ═══
-     المسار بيتحفظ في data.json ومنشور على السيرفر، فلازم يبقى:
-     - ASCII فقط (أحرف عربية/رموز بتتلف على السيرفرات)
-     - بدون مسافات أو شرطات مربعة
-     - الامتداد مطابق للصورة الفعلية */
+     ⚠️ التنفيذ الحقيقي بقى في ch-core.js (CH.safeFileName)
+     عشان يكون فيه **مصدر واحد** للسلوك — أي نسخة تانية
+     هنا كانت ممكن تتأخر عن القاعدة وتسبب filenames خطأ. */
   function safeUploadName(name) {
-    var n = String(name || 'image');
-    var dot = n.lastIndexOf('.');
-    var stem = dot > 0 ? n.slice(0, dot) : n;
-    var ext = dot > 0 ? n.slice(dot + 1).toLowerCase() : '';
-    /* لو الامتداد مش صورة ⇒ امسحه */
-    if (['png','jpg','jpeg','webp','gif','avif'].indexOf(ext) === -1) ext = '';
-    /* تنضيف الـstem */
-    var safe = stem.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[-.]+|[-.]+$/g, '');
-    if (!safe) safe = 'image';
-    /* ⚠️ GitHub Pages (Jekyll) بيستثني الملفات اللي بتبدأ بـ _ و .
-       ⇒ بنحوّلهم لـ prefix آمن */
-    if (safe.charAt(0) === '_' || safe.charAt(0) === '.') safe = 'img-' + safe.replace(/^[_.]+/, '');
-    if (safe.length > 60) safe = safe.slice(0, 60);
-    return safe + (ext ? '.' + ext : '');
+    return CH.safeFileName(name);
   }
 
   /* ═══ ضغط الصورة قبل التخزين ═══
@@ -1468,7 +1606,10 @@
       var rd = new FileReader();
       rd.onload = function (e) {
         var raw = e.target.result;
-        var path = 'images/upload/' + String(f.name).replace(/[^\w.\-]/g, '_');
+        /* ⚠️ المسار بيتولّد من المصدر الواحد (CH.buildUploadPath)
+           — أي كتابة يدوية هنا كانتسببت filenames زي
+           _Pngtree_... اللي Jekyll بيستثنيها ⇒ 404 على الموقع. */
+        var path = CH.buildUploadPath(f.name);
         compressToDataUrl(raw, function (res) {
           var dataUrl = res.dataUrl;
           var w = res.w, h = res.h;
@@ -2642,7 +2783,7 @@
           : (w && w < 400 ? '⚠️ العرض صغير — يفضل 400 بكسل على الأقل'
           : (w && w > 1600 ? '⚠️ العرض كبير — يفضل أقل من 1200 بكسل'
           : '✅ حجم مناسب'));
-        var path = 'images/upload/' + safeUploadName(file.name);
+        var path = CH.buildUploadPath(file.name);
         var finish = function () {
           images.push({ path: path, name: file.name, dim: w && h ? (w + '×' + h) : '', w: w, h: h, dataUrl: res.dataUrl, __t: Date.now() });
           selImg = path;
@@ -3087,13 +3228,63 @@
         go.disabled = false;
         go.textContent = '🚀 انشر دلوقتي';
         log('✅ تم رفع ' + res.files + ' ملف');
+        if (res.verified) log('✅ اتأكدنا إن ' + res.verified + ' صورة موجودة على السيرفر');
         log('⏳ GitHub Pages محتاج دقيقة–دقيقتين — الزوار هيشوفوا التعديل بعد كده');
+        setDone('✅ اتنشر على الموقع!');
         toast('🚀 اتنشر على الموقع!', 'ok');
       }).catch(function (err) {
         go.disabled = false;
         go.textContent = '🚀 انشر دلوقتي';
-        log('❌ فشل: ' + (err && err.message ? err.message : err));
-        toast('❌ فشل النشر: ' + (err && err.message ? err.message : err), 'err');
+        var code = err && err.code;
+        var msg = (err && err.message) ? err.message : String(err);
+
+        /* ═══ فشل فحص ما قبل النشر ═══
+          发生了 = صورة مرتبطة مش موجودة ⇒ اتوقف النشر قبل ما
+           نكتب بيانات تشير لصور مكسورة. */
+        if (code === 'PREFLIGHT_FAILED') {
+          log('🛑 اتوقف النشر — مش هننشر بيانات تشير لصور مش موجودة');
+          (err.problems || []).forEach(function (pr, i) {
+            log(' ❌ ' + (i + 1) + '. ' + pr.path);
+            log('    السبب: ' + pr.reason);
+            if (pr.where) log('    مستخدمة في: ' + pr.where);
+            if (pr.fix) log('    الحل: ' + pr.fix);
+          });
+          if (prog) { prog.classList.add('failed'); }
+          if (progTxt) progTxt.textContent = '🛑 اتوقف — ' + (err.problems || []).length + ' مشكلة';
+          toast('🛑 اتوقف النشر: ' + (err.problems || []).length + ' مشكلة في الصور', 'err');
+          return;
+        }
+
+        /* ═══ فشل رفع ملفات ═══ */
+        if (code === 'UPLOAD_FAILED') {
+          log('🛑 نُشر data.json بس فشل رفع ' + (err.failed || []).length + ' ملف');
+          (err.failed || []).forEach(function (f) {
+            log('   ❌ ' + f.path + ' — ' + f.error);
+          });
+          log('⚠️ الصور دي هتظهر مكسورة على الموقع — ارفعها تاني وجرّب النشر');
+          if (prog) { prog.classList.add('failed'); }
+          if (progTxt) progTxt.textContent = '🛑 فشل رفع ' + (err.failed || []).length + ' ملف';
+          toast('🛑 فشل رفع ' + (err.failed || []).length + ' ملف — شوف السجل', 'err');
+          return;
+        }
+
+        /* ═══ فشل التحقق بعد النشر ═══ */
+        if (code === 'VERIFY_FAILED') {
+          log('🛑 بعد النشر اتأكدنا إن ' + (err.missing || []).length + ' صورة ناقصة على السيرفر');
+          (err.missing || []).forEach(function (m) {
+            log('   ❌ ' + m.path + (m.where ? ' — ' + m.where : ''));
+          });
+          log('⚠️ Images دي في الـdata.json لكن مش على السيرفر — هتظهر مكسورة');
+          if (prog) { prog.classList.add('failed'); }
+          if (progTxt) progTxt.textContent = '🛑 ' + (err.missing || []).length + ' صورة ناقصة';
+          toast('🛑 ' + (err.missing || []).length + ' صورة ناقصة بعد النشر', 'err');
+          return;
+        }
+
+        log('❌ فشل: ' + msg);
+        if (prog) { prog.classList.add('failed'); }
+        if (progTxt) progTxt.textContent = '❌ فشل النشر';
+        toast('❌ فشل النشر: ' + msg, 'err');
       });
     };
   }
