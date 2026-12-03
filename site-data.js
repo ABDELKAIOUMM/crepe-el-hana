@@ -62,6 +62,63 @@
     return false;
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     شبكة أمان: تطبيع مسارات الصور غير الآمنة
+     ─────────────────────────────────────────────────────────────
+     لو الـdata.json المنشور فيه مسار يبدأ بـ `_` أو `.`
+     (زي _Pngtree_....png ⇒ Jekyll بيستثنيه ⇒ 404)
+     ⇒ بنحوّله للمسار الآمن المقابل (img-Pngtree_....png).
+
+     ده بيضمن إن الموقع **مش** بيطلب ملف مستحيل،
+     حتى لو البيانات المنشورة فيها خطأ.
+     ═══════════════════════════════════════════════════════════════ */
+  function safeImgPath(p) {
+    if (!p || typeof p !== 'string') return p;
+    if (p.indexOf('data:image') === 0) return p;
+    var DIR = 'images/upload/';
+    if (p.indexOf(DIR) !== 0) return p;
+    var base = p.slice(DIR.length);
+    if (!base) return p;
+    var first = base.charAt(0);
+    if (first !== '_' && first !== '.') return p;   /* آمن — نلمسهوش */
+    /* نظّف نفس قواعد ch-core.js */
+    var dot = base.lastIndexOf('.');
+    var stem = dot > 0 ? base.slice(0, dot) : base;
+    var ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
+    if (['png','jpg','jpeg','webp','gif','avif'].indexOf(ext) === -1) ext = '';
+    var safe = stem.replace(/[^A-Za-z0-9._-]+/g, '-')
+                   .replace(/-{2,}/g, '-')
+                   .replace(/[-.]+$/g, '');
+    var guard = 0;
+    while ((safe.charAt(0) === '_' || safe.charAt(0) === '.') && guard < 20) {
+      safe = 'img-' + safe.replace(/^[_.]+/, '');
+      guard++;
+    }
+    safe = safe.replace(/^[_.]+/, '');
+    if (!safe) safe = 'image';
+    if (safe.length > 60) safe = safe.slice(0, 60).replace(/[-.]+$/, '');
+    return DIR + safe + (ext ? '.' + ext : '');
+  }
+
+  /* نطبّق التطبيع على كل الصور في كائن بيانات */
+  function normalizeImgPaths(obj) {
+    if (!obj || typeof obj !== 'object') return 0;
+    var n = 0;
+    var fix = function (o) {
+      if (!o || typeof o !== 'object') return;
+      Object.keys(o).forEach(function (k) {
+        if ((k === 'img' || k === 'path') && typeof o[k] === 'string') {
+          var np = safeImgPath(o[k]);
+          if (np !== o[k]) { o[k] = np; n++; }
+        } else if (o[k] && typeof o[k] === 'object') {
+          fix(o[k]);
+        }
+      });
+    };
+    fix(obj);
+    return n;
+  }
+
   /* ═══ الحفظ المحلي — دالة واحدة تمرّ بكل الحفظات ═══
      ⚠️ لازم أي كتابة لـlocalStorage تفضّي مراجع الصور المحذوفة.
      من غير ده: أي صفحة الموقع بتكتب النسخة المنشورة فوق localStorage
@@ -836,6 +893,14 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var base = d || {};
+        /* ═══ شبكة أمان: تطبيع مسارات الصور غير الآمنة ═══
+           لو الـdata.json المنشور فيه مسار يبدأ بـ _ أو .
+           ⇒ نحوّله للمسار الآمن ⇒ المتصفح يطلب ملف موجود فعلاً
+           بدل 404 + أيقونة صورة مكسورة. */
+        try {
+          var __fixN = normalizeImgPaths(base);
+          if (__fixN) console.warn('[Site] اتصلّحت ' + __fixN + ' مسار صورة غير آمن');
+        } catch (e) { /* تجاهل */ }
         /* ═══ نحفظ الـdata المنشورة كاملة ═══
            عشان نقدر نقرأ منها لائحة الصور المحذوفة (_deletedImages)
            ⇒ كل الزوار ي respect الحذف، مش بس متصفح الأدمن. */
@@ -1069,6 +1134,8 @@
     fetch('data.json?v=' + Date.now())
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        /* ═══ شبكة أمان: تطبيع مسارات الصور غير الآمنة ═══ */
+        try { normalizeImgPaths(d); } catch (e) { /* تجاهل */ }
         window.__MENU_OVERRIDE = repairMenuImages(d.menu);
         window.__CONTENT_OVERRIDE = d.content;
         window.__RESTAURANT_OVERRIDE = d.restaurant;

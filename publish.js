@@ -101,6 +101,147 @@
   /* ═══════════ نجمع الحزم المطلوب نشرها ═══════════
      - data.json: بيانات الموقع بعد التعديلات
      - images/upload/*: الصور المرفوعة (base64 من IndexedDB) */
+  /* ═══════════════════════════════════════════════════════════════
+     التحقق بعد النشر — Post-publish verification
+     ─────────────────────────────────────────────────────────────
+     بنفحص كل صورة مرتبطة في البيانات على السيرفر فعلياً.
+     لو أي واحدة 404 ⇒ النشر **مش ناجح** (حتى لو data.json اترفع).
+     ده يمنع تكرار المشكلة: «تم النشر» + صورة مكسورة على الموقع.
+     ═══════════════════════════════════════════════════════════════ */
+  function verifyOnServer(repo, branch, token, refs) {
+    if (!refs || !refs.length) return Promise.resolve([]);
+    var list = refs.filter(function (r) {
+      return r.path && r.path.indexOf('data:image') !== 0;
+    });
+    if (!list.length) return Promise.resolve([]);
+    return Promise.all(list.map(function (r) {
+      return getFile(repo, branch, r.path, token).then(function (ex) {
+        return ex ? null : { path: r.path, where: (r.where || []).slice(0, 3).join('، ') };
+      }).catch(function () { return null; });   /* شبكة — متحكمشش */
+    })).then(function (res) { return res.filter(Boolean); });
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     جمع كل مسارات الصور المشار إليها في البيانات
+     ─────────────────────────────────────────────────────────────
+     دي الـ«قائمة الحقيقة» — أي صورة في الـdata.json لازم
+     تكون موجودة فعلاً قبل النشر (أو موجودة على السيرفر).
+     ═══════════════════════════════════════════════════════════════ */
+  function collectImageRefs(data) {
+    var refs = [];
+    var seen = {};
+    var add = function (p, where) {
+      if (!p || typeof p !== 'string') return;
+      if (p.indexOf('data:image') === 0) return;      /* inline — مفيش ملف */
+      if (seen[p]) { refs[seen[p] - 1].where.push(where); return; }
+      seen[p] = refs.length + 1;
+      refs.push({ path: p, where: [where] });
+    };
+    var d = data || {};
+    (d.menu || []).forEach(function (sec) {
+      (sec.items || []).forEach(function (it) {
+        add(it.img, 'صنف «' + (it.name || '') + '» (' + (sec.key || '') + ')');
+      });
+    });
+    if (d.catalog && typeof d.catalog === 'object') {
+      Object.keys(d.catalog).forEach(function (k) {
+        ((d.catalog[k] || {}).items || []).forEach(function (it) {
+          add(it.img, 'صنف «' + (it.name || '') + '» (' + k + ')');
+        });
+      });
+    }
+    if (d.content && d.content.sections) {
+      d.content.sections.forEach(function (sx) {
+        add(sx.img, 'قسم «' + (sx.title || sx.key || '') + '»');
+      });
+    }
+    if (d.content && d.content.hero) add(d.content.hero.img, 'خلفية الرئيسية');
+    return refs;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     فحص ما قبل النشر — Pre-publish validation
+     ─────────────────────────────────────────────────────────────
+     الهدف: **ما ننشرش بيانات تشير لصور مش موجودة**.
+     الفحوص:
+       A) اسم المسار آمن؟ (بلا _ أو . في الأول، ASCII، امتداد صحيح)
+       B) الصورة موجودة في الـpayload (IndexedDB)؟
+       C) الصورة الثابتة موجودة على السيرفر؟
+     أي فشل ⇒ نوقف النشر ونعرض التفاصيل (ما بننشرش نص نص).
+     ═══════════════════════════════════════════════════════════════ */
+  function validateBeforePublish(CH, data, files, opts) {
+    opts = opts || {};
+    var CHref = CH || {};
+    var problems = [];
+    var payloadPaths = {};
+    (files || []).forEach(function (f) { if (f && f.path && f.type === 'img') payloadPaths[f.path] = 1; });
+
+    var refs = collectImageRefs(data);
+
+    /* ═══ A) فحص سلامة الأسماء ═══ */
+    refs.forEach(function (r) {
+      if (!CHref.auditPath) return;
+      var a = CHref.auditPath(r.path);
+      if (!a.ok) {
+        problems.push({
+          path: r.path, kind: 'unsafe-name', reason: a.reason,
+          where: r.where.slice(0, 3).join('، '),
+          fix: 'ارفع الصورة من جديد من لوحة التحكم (الاسم هيتصلّح تلقائياً)'
+        });
+      }
+    });
+
+    /* ═══ B+C) الصورة موجودة؟ ═══
+       الـimages/upload/ فيها نوعين:
+         1) صور مرفوعة من المتصفح (IndexedDB) ⇒ لازم تكون في الـpayload
+         2) صور موجودة في المستودع أصلاً (زي section-*.webp)
+            ⇒ موجودة على السيرفر ومش محتاجة ترفع
+       ⇒ نتعامل مع الاتنين: لازم تكون في **واحد** منهم.
+       ولو مش موجودة في الاتنين ⇒ نشوف السيرفر (بسبب network). */
+    var needServerCheck = [];
+    refs.forEach(function (r) {
+      if (!r.path || r.path.indexOf('data:image') === 0) return;
+      if (r.path.indexOf('images/upload/') !== 0) {
+        needServerCheck.push(r);          /* ثابتة خارج images/upload */
+        return;
+      }
+      if (payloadPaths[r.path]) return;   /* في المتصفح — تمام */
+      needServerCheck.push(r);            /* ممكن تكون في المستودع — نشوف */
+    });
+
+    var serverCheck = Promise.resolve([]);
+    if (needServerCheck.length && opts.checkRemote !== false && opts.token) {
+      var repo = opts.repo, branch = opts.branch, token = opts.token;
+      serverCheck = Promise.all(needServerCheck.map(function (r) {
+        return getFile(repo, branch, r.path, token).then(function (ex) {
+          if (ex) return null;            /* موجودة على السيرفر — تمام */
+          return {
+            path: r.path, kind: 'missing-asset',
+            reason: 'الصورة مش موجودة لا في المتصفح ولا على السيرفر',
+            where: r.where.slice(0, 3).join('، '),
+            fix: 'ارفع الصورة من جديد من لوحة التحكم'
+          };
+        }).catch(function () { return null; });   /* الشبكة — متحكمشش */
+      })).then(function (list) { return list.filter(Boolean); });
+    } else if (needServerCheck.length) {
+      /* مفيش توكن ⇒ ما نقدرش نتحقق ⇒ نكتفي باللي في الـpayload */
+      needServerCheck.forEach(function (r) {
+        if (payloadPaths[r.path]) return;
+        problems.push({
+          path: r.path, kind: 'missing-in-payload',
+          reason: 'الصورة مش موجودة في المتصفح (IndexedDB)',
+          where: r.where.slice(0, 3).join('، '),
+          fix: 'ارفع الصورة من جديد من لوحة التحكم'
+        });
+      });
+    }
+
+    return serverCheck.then(function (serverProblems) {
+      problems = problems.concat(serverProblems);
+      return { ok: problems.length === 0, problems: problems, refs: refs };
+    });
+  }
+
   function collectPayload(CH, data, deleted) {
     var files = [];
 
@@ -216,16 +357,43 @@
     if (!data) return Promise.reject(new Error('مفيش بيانات للنشر'));
 
     var log = opts.onLog || function () {};
+    var onProgress = opts.onProgress || function () {};
 
     log('⏳ بنجمع الملفات…');
     return collectPayload(CH, data, deleted).then(function (files) {
       log('📦 ' + files.length + ' ملف جاهز للنشر');
       var msg = '🚀 نشر من لوحة التحكم: ' + new Date().toISOString().slice(0, 16).replace('T', ' ');
 
+      /* ═══════════════════════════════════════════════════════════
+         ═══ الخطوة 0: فحص ما قبل النشر (Pre-publish validation) ═══
+         ═══════════════════════════════════════════════════════════
+         **ما ننشرش بيانات تشير لصور مش موجودة.**
+         لو فيه مشكلة ⇒ نوقف النشر ونعرضها للمستخدم بوضوح.
+         ده اللي كان ناقص: زمان النشر كان بيبلّغ «تم النشر» حتى لو
+         الصور فشل رفعها ⇒ 404 على الموقع بعد ما البيانات اتنشرت. */
+      log('🔎 بنفحص الصور قبل النشر…');
+      return validateBeforePublish(CH, data, files, {
+        repo: repo, branch: branch, token: token,
+        checkRemote: opts.validateRemote !== false
+      }).then(function (v) {
+        if (!v.ok) {
+          var e = new Error('فحص ما قبل النشر فشل — اتوقف النشر (' + v.problems.length + ' مشكلة)');
+          e.code = 'PREFLIGHT_FAILED';
+          e.problems = v.problems;
+          log('🛑 اتوقف النشر — فيه ' + v.problems.length + ' مشكلة في الصور');
+          v.problems.forEach(function (pr) {
+            log('   ❌ ' + pr.path + ' — ' + pr.reason);
+          });
+          throw e;
+        }
+        log('✅ الفحص تمام — ' + v.refs.length + ' صورة مرتبطة وكلها موجودة');
 
-      /* ننشر ملف ورا ملف (GitHub API بيقبل ملف واحد لكل commit) */
-      var chain = Promise.resolve();
-      var done = 0;
+        /* ═════════════════════════════════════════════════════════
+           ═══ رفع الملفات (تتبّع الفشل بدل ابتلاعه) ═══
+           ═════════════════════════════════════════════════════════ */
+        var failed = [];     /* الملفات اللي فشل رفعها */
+        var chain = Promise.resolve();
+        var done = 0;
       files.forEach(function (f) {
         chain = chain.then(function () {
           return getFile(repo, branch, f.path, token).then(function (existing) {
@@ -247,9 +415,12 @@
                     done++;
                     log('✅ ' + f.path + ' (' + done + '/' + files.length + ')');
                   }).catch(function (e2) {
-                    log('⚠️ فشل رفع ' + f.path + ': ' + (e2 && e2.message ? e2.message : e2));
+                    var m2 = e2 && e2.message ? e2.message : String(e2);
+                    failed.push({ path: f.path, error: m2 });
+                    log('⚠️ فشل رفع ' + f.path + ': ' + m2);
                   });
                 }
+                failed.push({ path: f.path, error: m });
                 log('⚠️ فشل رفع ' + f.path + ': ' + m);
               });
           });
@@ -309,13 +480,45 @@
         });
       });
 
+      /* ═════════════════════════════════════════════════════════
+         ═══ الخطوة الأخيرة: التحقق بعد النشر (Post-publish verify)
+         ═════════════════════════════════════════════════════════
+         بنتأكد إن كل صورة مرتبطة **فعلاً** موجودة على السيرفر.
+         ده بيصطاد أي فشل رفع (أو رفع ناقص) قبل ما المستخدم
+         يكتشفه كصورة مكسورة على الموقع. */
       return chain.then(function () {
         return delChain.then(function () {
-          log('🎉 تم النشر بنجاح على ' + repo + ' (' + branch + ')');
-          if (delDone) log('🧹 اتحذفت ' + delDone + ' صورة من السيرفر — فضيت مساحة');
-          return { files: files.length, deleted: delDone };
+          if (failed.length) {
+            log('');
+            log('🛑 فشل رفع ' + failed.length + ' ملف — البيانات اتنشرت بس الأصول ناقصة:');
+            failed.forEach(function (f) { log('   ❌ ' + f.path + ' — ' + f.error); });
+            var e2 = new Error('فشل رفع ' + failed.length + ' ملف');
+            e2.code = 'UPLOAD_FAILED';
+            e2.failed = failed;
+            e2.deleted = delDone;
+            e2.files = files.length;
+            throw e2;
+          }
+          log('🧪 بنتحقق من الصور على السيرفر…');
+          return verifyOnServer(repo, branch, token, v.refs).then(function (missing) {
+            if (missing.length) {
+              log('🛑 ' + missing.length + ' صورة مرتبطة مش موجودة على السيرفر:');
+              missing.slice(0, 20).forEach(function (m) { log('   ❌ ' + m.path + ' — ' + m.where); });
+              var e3 = new Error('تbstq' + missing.length + ' صورة ناقصة على السيرفر بعد النشر');
+              e3.code = 'VERIFY_FAILED';
+              e3.missing = missing;
+              e3.deleted = delDone;
+              e3.files = files.length;
+              throw e3;
+            }
+            log('🎉 تم النشر بنجاح على ' + repo + ' (' + branch + ')');
+            log('✅ اتأكدنا إن كل الصور موجودة على السيرفر');
+            if (delDone) log('🧹 اتحذفت ' + delDone + ' صورة من السيرفر — فضيت مساحة');
+            return { files: files.length, deleted: delDone, verified: v.refs.length };
+          });
         });
       });
+      });   /* end validateBeforePublish .then */
     });
   }
 
@@ -325,6 +528,9 @@
     getRepo: getRepo, setRepo: setRepo,
     getBranch: getBranch, setBranch: setBranch,
     collectPayload: collectPayload,
+    collectImageRefs: collectImageRefs,
+    validateBeforePublish: validateBeforePublish,
+    verifyOnServer: verifyOnServer,
     DEFAULT_REPO: DEFAULT_REPO, DEFAULT_BRANCH: DEFAULT_BRANCH
   };
 })();

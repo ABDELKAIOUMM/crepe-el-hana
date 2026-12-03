@@ -853,6 +853,13 @@ select option:checked{
 }
 .pub-progress.done .pub-progress-txt{color:#5fd08a}
 .pub-progress.done .pub-bar i{background:linear-gradient(90deg,#5fd08a,#a8f0c4)}
+/* ═══ حالة الفشل — بتظهر إن النشر اتوقف (مش «تم النشر») ═══ */
+.pub-progress.failed{
+  background:linear-gradient(90deg,#e5484d1f,#e5484d0d);
+  border-color:#e5484d66;
+}
+.pub-progress.failed .pub-progress-txt{color:#ff8b8b}
+.pub-progress.failed .pub-bar i{background:linear-gradient(90deg,#e5484d,#ff9a9a)}
 .pub-lead {
   background: var(--bg-soft, #1c1c1c);
   border: 1px solid var(--line);
