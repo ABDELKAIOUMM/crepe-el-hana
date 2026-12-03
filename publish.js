@@ -206,7 +206,10 @@
         return;
       }
       if (payloadPaths[r.path]) return;   /* في المتصفح — تمام */
-      needServerCheck.push(r);            /* ممكن تكون في المستودع — نشوف */
+      /* ⚠️ مش في المتصفح ⇒ ممكن تكون صورة ثابتة في المستودع
+         (زي section-*.webp) ⇒ لازم نتحقق من السيرفر.
+         وممكن تكون صورة مرفوعة ضاعت ⇒ نفس الفحص بيكشفها. */
+      needServerCheck.push(r);
     });
 
     var serverCheck = Promise.resolve([]);
@@ -223,23 +226,31 @@
           };
         }).catch(function () { return null; });   /* الشبكة — متحكمشش */
       })).then(function (list) { return list.filter(Boolean); });
-    } else if (needServerCheck.length && opts.strict !== false) {
-      /* ⚠️ مفيش توكن (أو الفحص البعيد متعطّل) ⇒ ما نقدرش نتأكد
-         إن الصور الثابتة موجودة في المستودع.
-         ⇒ ما نقفش النشر على أساس تخمين — نتساهل هنا
-            (الفحص البعيد بعد النشر هيتحقق). */
-      needServerCheck.forEach(function (r) {
-        if (payloadPaths[r.path]) return;
-        /* الصورة في المتصفح ⇒ تمام */
-        if (r.path.indexOf('images/upload/') === 0) {
+    } else if (needServerCheck.length) {
+      /* ⚠️ مفيش توكن (أو الفحص البعيد متعطّل) ⇒ ما نقدرش نتحقق
+         من وجود الصور الثابتة في المستودع.
+         ⇒ ما نقفش النشر على أساس تخمين.
+
+         ⚠️ لكن لو المسار **كان** موجود في IndexedDB قبل (يعني صورة
+         مرفوعة من المتصفح) وضاع ⇒ ده خطأ حقيقي لازم يتوقف.
+         بنفحص IndexedDB مباشرة (مصدر الحقيقة). */
+      var idbProbe = (CHref && CHref.idbKeys)
+        ? CHref.idbKeys().catch(function () { return []; })
+        : Promise.resolve([]);
+      return idbProbe.then(function (idbKeys) {
+        var idbSet = {};
+        (idbKeys || []).forEach(function (k) { idbSet[k] = 1; });
+        needServerCheck.forEach(function (r) {
+          if (payloadPaths[r.path]) return;
+          if (!idbSet[r.path]) return;   /* مش صورة متصفح أصلاً */
           problems.push({
             path: r.path, kind: 'missing-in-payload',
             reason: 'الصورة مش موجودة في المتصفح (IndexedDB)',
             where: r.where.slice(0, 3).join('، '),
             fix: 'ارفع الصورة من جديد من لوحة التحكم'
           });
-        }
-        /* غيرها (ثابتة في المستودع) ⇒ ننتظر الفحص البعيد */
+        });
+        return { ok: problems.length === 0, problems: problems, refs: refs };
       });
     }
 
