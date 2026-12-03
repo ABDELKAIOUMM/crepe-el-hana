@@ -223,16 +223,23 @@
           };
         }).catch(function () { return null; });   /* الشبكة — متحكمشش */
       })).then(function (list) { return list.filter(Boolean); });
-    } else if (needServerCheck.length) {
-      /* مفيش توكن ⇒ ما نقدرش نتحقق ⇒ نكتفي باللي في الـpayload */
+    } else if (needServerCheck.length && opts.strict !== false) {
+      /* ⚠️ مفيش توكن (أو الفحص البعيد متعطّل) ⇒ ما نقدرش نتأكد
+         إن الصور الثابتة موجودة في المستودع.
+         ⇒ ما نقفش النشر على أساس تخمين — نتساهل هنا
+            (الفحص البعيد بعد النشر هيتحقق). */
       needServerCheck.forEach(function (r) {
         if (payloadPaths[r.path]) return;
-        problems.push({
-          path: r.path, kind: 'missing-in-payload',
-          reason: 'الصورة مش موجودة في المتصفح (IndexedDB)',
-          where: r.where.slice(0, 3).join('، '),
-          fix: 'ارفع الصورة من جديد من لوحة التحكم'
-        });
+        /* الصورة في المتصفح ⇒ تمام */
+        if (r.path.indexOf('images/upload/') === 0) {
+          problems.push({
+            path: r.path, kind: 'missing-in-payload',
+            reason: 'الصورة مش موجودة في المتصفح (IndexedDB)',
+            where: r.where.slice(0, 3).join('، '),
+            fix: 'ارفع الصورة من جديد من لوحة التحكم'
+          });
+        }
+        /* غيرها (ثابتة في المستودع) ⇒ ننتظر الفحص البعيد */
       });
     }
 
