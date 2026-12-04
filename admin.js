@@ -1196,9 +1196,9 @@
       return '' +
         '<div class="sec-card" data-i="' + i + '">' +
           '<div class="sec-num">' + esc(s.num) + '</div>' +
-          '<img class="sec-img" data-imgpath="' + esc(s.img || '') + '" src="" alt="" loading="lazy">' +
+          '<img class="sec-img" data-imgpath="' + esc(s.img || '') + '" alt="" loading="lazy" onerror="adminImgError(this)">' +
           '<div class="sec-thumb-row">' +
-            '<img data-imgpath="' + esc(s.img || '') + '" src="" alt="">' +
+            '<img data-imgpath="' + esc(s.img || '') + '" alt="" onerror="adminImgError(this)">' +
             '<input class="inp sm" data-f="img" value="' + esc(s.img) + '">' +
             '<button class="btn ghost sm" data-pick="' + i + '" title="اختار صورة من معرض الصور">🖼️</button>' +
             '<button class="btn ghost sm sec-imgup" data-secimgup="' + i + '" title="ارفع صورة من جهازك">📤</button>' +
@@ -1348,7 +1348,7 @@
       var badge = o.square ? '🟩' : (o.landscape ? '🟨' : '⬜');
       html += '<button type="button" class="ip-cell' + (im.path === cur ? ' sel' : '') +
         '" data-pick="' + esc(im.path) + '" title="' + esc(im.path) + '">' +
-        '<span class="ip-th"><img data-imgpath="' + esc(im.path) + '" src="" alt="" loading="lazy"></span>' +
+        '<span class="ip-th"><img data-imgpath="' + esc(im.path) + '" alt="" loading="lazy" onerror="adminImgError(this)"></span>' +
         '<span class="ip-name">' + esc(im.name || im.path) + '</span>' +
         '<span class="ip-meta">' + esc(dims) + ' ' + badge +
           (o.used > 1 ? ' · <b class="ip-use' + (o.used >= 5 ? ' hot' : '') + '">📌 ' + o.used + ' صنف</b>' : '') + '</span>' +
@@ -1405,10 +1405,45 @@
     return path;
   }
 
+  /* ═══ معالج فشل تحميل صورة في اللوحة ═══
+     ⚠️ لازم نفرّق بين حالتين:
+       1) الـsrc لسه فاضي (placeholder) ⇒ ده مش فشل حقيقي.
+          (وإلا هيحصل: <img src=""> بيعيد توجيه للمتصفح على الصفحة
+           نفسها ⇒ error فوري ⇒ الصورة بتتشال قبل ما تتحدد)
+       2) الـsrc اتحدد وفشل فعلاً ⇒ نعلّمها كـbroken.
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+  window.adminImgError = function (el) {
+    try {
+      if (!el) return;
+      var cur = el.getAttribute('src') || '';
+      /* ━━━ لسه فاضي ⇒ مش فشل حقيقي، نستنى ━━━ */
+      if (!cur) { el.removeAttribute('data-broken'); return; }
+      /* ━━━ الـsrc هو الصفحة نفسها (bug قديم) ⇒ نعيد المحاولة ━━━ */
+      var p = el.getAttribute('data-imgpath') || '';
+      if (!p) return;
+      if (el.dataset.brokenTried === '1') {
+        /* جربنا مرة خلاص ⇒ فعلاً مكسورة */
+        var th = el.closest('.ip-th');
+        if (th) th.classList.add('broken');
+        return;
+      }
+      el.dataset.brokenTried = '1';
+      /* محاولة تانية بالمسار المطلق (مش نسبي) */
+      if (el.src && el.src.indexOf(location.href) === 0) {
+        el.src = p;
+        return;
+      }
+      var th2 = el.closest('.ip-th');
+      if (th2) th2.classList.add('broken');
+    } catch (e) { /* تجاهل */ }
+  };
+
   /* بنملي الـsrc (بيجيب من IndexedDB لو محتاجة) */
   function setImgSrc(el, path) {
     if (!el) return;
-    if (!path) { el.removeAttribute('src'); return; }
+    /* ⚠️ مسار فاضي ⇒ ما نعملش أي src (وإلا المتصفح بيعيد توجيه
+       على الصفحة نفسها ⇒ error ⇒ ما ينفعش نعمل placeholder بـ"") */
+    if (!path) { el.removeAttribute('src'); el.removeAttribute('data-broken'); return; }
     /* data URL جاهزة */
     if (path.indexOf('data:image') === 0) { el.src = path; return; }
     var im = null;
@@ -1430,7 +1465,11 @@
     for (var i = 0; i < images.length; i++) { if (images[i].path === cur) { im = images[i]; break; } }
     var nm = im ? (im.name || im.path) : cur;
     var dims = im && im.dim ? im.dim : '';
-    var html = '<span class="ip-th"><img data-imgpath="' + esc(cur) + '" src="" alt="" onerror="this.closest(\'.ip-th\').classList.add(\'broken\');this.remove()"></span>' +
+    /* ⚠️ ما نكتبش src="" هنا أبداً!
+       <img src=""> بيترجّع للمتصفح على إنه الصفحة نفسها ⇒ error فوري
+       ⇒ كان الـonerror بيشيل الصورة قبل ما الـsrc الحقيقي يتحدد.
+       بنستخدم data-imgpath بس، والـsrc بيتحدد بعدين بـsetImgSrc. */
+    var html = '<span class="ip-th"><img data-imgpath="' + esc(cur) + '" alt="" onerror="adminImgError(this)"></span>' +
       '<span class="ip-name">' + esc(nm) + (dims ? ' <small>' + esc(dims) + '</small>' : '') +
       (!dims ? '<span class="ip-dims-auto" hidden></span>' : '') + '</span>';
     return html;
@@ -2602,7 +2641,7 @@
       var sel = !!imgSelected[im.path];
       var kb = imageKb(im);
       return '<div class="img-card' + (selImg === im.path ? ' sel' : '') + (sel ? ' marked' : '') + '" data-i="' + i + '" data-p="' + esc(im.path) + '">' +
-        '<img data-imgpath="' + esc(im.path) + '" src="" alt="" loading="lazy">' +
+        '<img data-imgpath="' + esc(im.path) + '" alt="" loading="lazy" onerror="adminImgError(this)">' +
         (im.dim ? '<span class="img-dim">' + esc(im.dim) + '</span>' : '') +
         (kb ? '<span class="img-kb">' + fmtKb(kb) + '</span>' : '') +
         '<button type="button" class="img-del" data-delimg="' + esc(im.path) + '" title="حذف الصورة">✕</button>' +
@@ -2993,7 +3032,7 @@
         var badge = (im.w && im.h && Math.abs(im.w - im.h) < 40) ? '🟩' : '⬜';
         var used = countItemsUsing(im.path);
         return '<div class="img-card" data-p="' + esc(im.path) + '">' +
-          '<img data-imgpath="' + esc(im.path) + '" src="" alt="" loading="lazy">' +
+          '<img data-imgpath="' + esc(im.path) + '" alt="" loading="lazy" onerror="adminImgError(this)">' +
           '<div class="img-meta"><b>' + esc(im.name) + '</b>' +
             (dims ? ' <small>' + esc(dims) + '</small>' : '') + ' ' + badge +
             (used ? ' · <b class="ip-use">📌 ' + used + ' صنف</b>' : '') +
